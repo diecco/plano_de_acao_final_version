@@ -32,6 +32,7 @@ configuração recomendada para o modelo publicado.
 - `GET /api/bi/v1/ocorrencias`
 - `GET /api/bi/v1/observacoes-comportamentais`
 - `GET /api/bi/v1/observacoes-comportamentais-itens`
+- `GET /api/bi/v1/recusas-tarefa`
 - `GET /api/bi/v1/auditorias-padrao`
 - `GET /api/bi/v1/ifs`
 
@@ -43,6 +44,11 @@ comportamento crítico identificado. Relacione `registro_id` ao campo `id` de
 `observacoes-comportamentais`. Os campos `categoria_nome`, `item_descricao`,
 `descricao_estratificacao` e `quantidade` permitem montar a distribuição e o
 ranking dos principais desvios no Power BI.
+
+O recurso `recusas-tarefa` retorna uma linha por recusa registrada, com o
+colaborador, centro de custos, causa, classificação, potencial de severidade,
+local, descrição e responsável pelo lançamento. Ele permite analisar volume,
+distribuição de causas, criticidade e participação dos colaboradores.
 
 ## Parâmetros comuns
 

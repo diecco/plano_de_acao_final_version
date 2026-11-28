@@ -201,6 +201,7 @@ def register_api_bi_routes(blueprint):
                 "/api/bi/v1/ocorrencias",
                 "/api/bi/v1/observacoes-comportamentais",
                 "/api/bi/v1/observacoes-comportamentais-itens",
+                "/api/bi/v1/recusas-tarefa",
                 "/api/bi/v1/auditorias-padrao",
                 "/api/bi/v1/ifs",
             ],
@@ -271,6 +272,31 @@ def register_api_bi_routes(blueprint):
                fr.quantidade, r.importado_em, r.atualizado_em""",
             filtros + ["fr.quantidade > 0"], parametros,
             "r.data_observacao DESC, r.id DESC, c.ordem, i.ordem",
+        )
+
+    @blueprint.route("/api/bi/v1/recusas-tarefa")
+    @api_bi_required
+    def api_bi_recusas_tarefa():
+        filtros, parametros = _filtros_comuns(
+            "r.data_recusa", "cc.codigo"
+        )
+        return _executar_paginado(
+            """FROM recusa_tarefa r
+               JOIN usuarios u ON u.id=r.id_usuario
+               JOIN causas_recusa c ON c.id=r.id_causa
+               LEFT JOIN centros_custos cc ON cc.id=u.centro_custos_id
+               LEFT JOIN usuarios criador ON criador.id=r.criado_por""",
+            """r.id, r.data_recusa, r.hora_recusa,
+               u.id usuario_id, u.nome usuario_nome,
+               u.matricula usuario_matricula,
+               cc.id centro_custos_id, cc.codigo centro_custos_codigo,
+               cc.descricao centro_custos_descricao,
+               r.local, r.classificacao, r.descricao,
+               r.potencial_severidade,
+               c.id causa_id, c.descricao causa_nome,
+               r.criado_por, criador.nome criado_por_nome""",
+            filtros, parametros,
+            "r.data_recusa DESC, r.hora_recusa DESC, r.id DESC",
         )
 
     @blueprint.route("/api/bi/v1/auditorias-padrao")

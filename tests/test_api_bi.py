@@ -18,6 +18,7 @@ class ApiBiStructureTests(unittest.TestCase):
         for recurso in (
             "ocorrencias", "observacoes-comportamentais",
             "observacoes-comportamentais-itens",
+            "recusas-tarefa",
             "auditorias-padrao", "ifs",
         ):
             self.assertIn(f'/api/bi/v1/{recurso}', self.view)
@@ -40,6 +41,24 @@ class ApiBiStructureTests(unittest.TestCase):
             self.assertIn(campo, endpoint)
         self.assertIn("fr.quantidade > 0", endpoint)
         self.assertIn("oc_fluig_respostas", endpoint)
+
+    def test_recusas_expoem_dimensoes_para_indicadores(self):
+        inicio = self.view.index(
+            '@blueprint.route("/api/bi/v1/recusas-tarefa")'
+        )
+        fim = self.view.index(
+            '@blueprint.route("/api/bi/v1/auditorias-padrao")', inicio
+        )
+        endpoint = self.view[inicio:fim]
+        for campo in (
+            "data_recusa", "hora_recusa", "usuario_nome",
+            "usuario_matricula", "centro_custos_codigo",
+            "centro_custos_descricao", "classificacao",
+            "potencial_severidade", "causa_nome", "criado_por_nome",
+        ):
+            self.assertIn(campo, endpoint)
+        self.assertIn("FROM recusa_tarefa", endpoint)
+        self.assertIn("JOIN causas_recusa", endpoint)
 
     def test_exige_credencial_tecnica_sem_segredo_no_codigo(self):
         self.assertIn('os.getenv("POWER_BI_API_KEY")', self.view)
