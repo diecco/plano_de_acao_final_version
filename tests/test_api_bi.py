@@ -42,6 +42,20 @@ class ApiBiStructureTests(unittest.TestCase):
         self.assertIn("fr.quantidade > 0", endpoint)
         self.assertIn("oc_fluig_respostas", endpoint)
 
+    def test_ocorrencias_expoem_envolvidos_sem_duplicar_ocorrencia(self):
+        inicio = self.view.index(
+            '@blueprint.route("/api/bi/v1/ocorrencias")'
+        )
+        fim = self.view.index(
+            '@blueprint.route("/api/bi/v1/observacoes-comportamentais")', inicio
+        )
+        endpoint = self.view[inicio:fim]
+        self.assertIn("relatos_ocorrencias_envolvidos", endpoint)
+        self.assertIn("envolvidos", endpoint)
+        self.assertIn("quantidade_envolvidos", endpoint)
+        self.assertIn("GROUP_CONCAT", endpoint)
+        self.assertNotIn("JOIN relatos_ocorrencias_envolvidos", endpoint)
+
     def test_recusas_expoem_dimensoes_para_indicadores(self):
         inicio = self.view.index(
             '@blueprint.route("/api/bi/v1/recusas-tarefa")'

@@ -223,6 +223,19 @@ def register_api_bi_routes(blueprint):
                r.descricao_ocorrencia, r.acao_tomada, r.area_ocorrencia,
                r.local_ocorrencia, r.turno, r.responsavel_registro,
                r.requisitante_nome, r.situacao_fluig,
+               (SELECT GROUP_CONCAT(NULLIF(TRIM(e.nome), '')
+                        ORDER BY e.ordem SEPARATOR ' | ')
+                  FROM relatos_ocorrencias_envolvidos e
+                 WHERE e.relato_id = r.id
+                   AND TRIM(COALESCE(e.nome, '')) <> ''
+                   AND UPPER(TRIM(e.nome)) NOT IN
+                       ('N/A', 'N/A - NÃO SE APLICA', 'NÃO SE APLICA')) envolvidos,
+               (SELECT COUNT(*)
+                  FROM relatos_ocorrencias_envolvidos e
+                 WHERE e.relato_id = r.id
+                   AND TRIM(COALESCE(e.nome, '')) <> ''
+                   AND UPPER(TRIM(e.nome)) NOT IN
+                       ('N/A', 'N/A - NÃO SE APLICA', 'NÃO SE APLICA')) quantidade_envolvidos,
                COALESCE(cc.codigo, r.centro_custos_codigo) centro_custos_codigo,
                cc.descricao centro_custos_descricao,
                cl.severidade potencial_severidade, cl.probabilidade,
