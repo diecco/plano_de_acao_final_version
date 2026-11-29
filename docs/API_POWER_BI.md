@@ -45,6 +45,13 @@ comportamento crítico identificado. Relacione `registro_id` ao campo `id` de
 `descricao_estratificacao` e `quantidade` permitem montar a distribuição e o
 ranking dos principais desvios no Power BI.
 
+O recurso `observacoes-comportamentais` também informa `total_desvios`,
+`tem_desvio` e `classificacao_observacao`. Uma observação é classificada como
+`Com desvio` quando possui pelo menos uma marcação crítica, independentemente
+da quantidade de desvios encontrada. Esses campos permitem calcular o ICC como
+observações com desvio sobre o total e o ICS como observações sem desvio sobre
+o total.
+
 O recurso `recusas-tarefa` retorna uma linha por recusa registrada, com o
 colaborador, centro de custos, causa, classificação, potencial de severidade,
 local, descrição e responsável pelo lançamento. Ele permite analisar volume,

@@ -42,6 +42,21 @@ class ApiBiStructureTests(unittest.TestCase):
         self.assertIn("fr.quantidade > 0", endpoint)
         self.assertIn("oc_fluig_respostas", endpoint)
 
+    def test_observacoes_expoem_classificacao_para_ics_e_icc(self):
+        inicio = self.view.index(
+            '@blueprint.route("/api/bi/v1/observacoes-comportamentais")'
+        )
+        fim = self.view.index(
+            '@blueprint.route("/api/bi/v1/observacoes-comportamentais-itens")',
+            inicio,
+        )
+        endpoint = self.view[inicio:fim]
+        self.assertIn("SUM(quantidade) total_desvios", endpoint)
+        self.assertIn("tem_desvio", endpoint)
+        self.assertIn("classificacao_observacao", endpoint)
+        self.assertIn("'Com desvio'", endpoint)
+        self.assertIn("'Sem desvio'", endpoint)
+
     def test_ocorrencias_expoem_envolvidos_sem_duplicar_ocorrencia(self):
         inicio = self.view.index(
             '@blueprint.route("/api/bi/v1/ocorrencias")'

@@ -251,12 +251,23 @@ def register_api_bi_routes(blueprint):
             "r.data_observacao", "r.centro_custos_codigo", "r.atualizado_em"
         )
         return _executar_paginado(
-            "FROM oc_fluig_registros r",
+            """FROM oc_fluig_registros r
+               LEFT JOIN (
+                   SELECT registro_id, SUM(quantidade) total_desvios
+                   FROM oc_fluig_respostas
+                   GROUP BY registro_id
+               ) resp ON resp.registro_id=r.id""",
             """r.id, r.solicitacao, r.data_observacao, r.hora_observacao,
                r.observador_nome, r.observador_matricula,
                r.centro_custos_codigo, r.centro_custos_descricao,
                r.local_observado, r.setor_observado, r.area, r.atividade,
                r.pessoas_observadas, r.status, r.situacao_fluig,
+               COALESCE(resp.total_desvios, 0) total_desvios,
+               CASE WHEN COALESCE(resp.total_desvios, 0) > 0
+                    THEN 1 ELSE 0 END tem_desvio,
+               CASE WHEN COALESCE(resp.total_desvios, 0) > 0
+                    THEN 'Com desvio' ELSE 'Sem desvio'
+               END classificacao_observacao,
                r.importado_em, r.atualizado_em""",
             filtros, parametros, "r.data_observacao DESC, r.id DESC",
         )
