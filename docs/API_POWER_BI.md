@@ -37,7 +37,11 @@ configuração recomendada para o modelo publicado.
 - `GET /api/bi/v1/ifs`
 
 O recurso `ifs` possui o campo `origem_ifs`, com os valores `IFS Tradimaq` e
-`IFS do Cliente`.
+`IFS do Cliente`. Cada registro continua representando uma unica inspecao. As
+colunas `itens_nao_conformes` e `desvios_observados` apresentam, em listas
+separadas por ` | `, as descricoes dos itens identificados com desvio e os
+respectivos apontamentos, sem multiplicar as linhas ou alterar as medidas de
+nota, quantidade e potencial.
 
 O recurso `observacoes-comportamentais-itens` retorna uma linha para cada
 comportamento crítico identificado. Relacione `registro_id` ao campo `id` de

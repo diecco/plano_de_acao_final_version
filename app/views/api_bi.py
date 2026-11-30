@@ -168,6 +168,9 @@ def _executar_paginado(base_from, campos, filtros, parametros, ordem):
     conexao = get_db_connection()
     cursor = conexao.cursor(dictionary=True)
     try:
+        # Listas descritivas (como os itens não conformes da IFS) podem
+        # ultrapassar o limite padrão de 1.024 caracteres do GROUP_CONCAT.
+        cursor.execute("SET SESSION group_concat_max_len = 65535")
         cursor.execute(f"SELECT COUNT(*) total {base_from}{onde}", tuple(parametros))
         total = int((cursor.fetchone() or {}).get("total") or 0)
         cursor.execute(
@@ -382,6 +385,7 @@ def register_api_bi_routes(blueprint):
                    NULL situacao, COALESCE(rx.potencial_a,0) potencial_a,
                    COALESCE(rx.potencial_b,0) potencial_b,
                    COALESCE(rx.potencial_c,0) potencial_c,
+                   rx.itens_nao_conformes, rx.desvios_observados,
                    i.criado_em, i.atualizado_em
             FROM ifs_inspecoes i
             JOIN usuarios u ON u.id=i.profissional_sesmt_id
@@ -395,8 +399,24 @@ def register_api_bi_routes(blueprint):
                                 WHEN r.resultado='N' AND it.potencial='C' THEN 0.5 ELSE 0 END) denominador,
                        SUM(r.resultado='N' AND it.potencial='A') potencial_a,
                        SUM(r.resultado='N' AND it.potencial='B') potencial_b,
-                       SUM(r.resultado='N' AND it.potencial='C') potencial_c
-                FROM ifs_respostas r JOIN ifs_itens it ON it.id=r.item_id
+                       SUM(r.resultado='N' AND it.potencial='C') potencial_c,
+                       GROUP_CONCAT(
+                           CASE WHEN r.resultado='N'
+                                THEN CONCAT(it.codigo, ' - ', it.descricao)
+                           END ORDER BY it.bloco_id, it.ordem, it.id
+                           SEPARATOR ' | '
+                       ) itens_nao_conformes,
+                       GROUP_CONCAT(
+                           CASE WHEN r.resultado='N'
+                                     AND TRIM(COALESCE(d.desvio_observado,''))<>''
+                                THEN CONCAT(it.codigo, ' - ', d.desvio_observado)
+                           END ORDER BY it.bloco_id, it.ordem, it.id
+                           SEPARATOR ' | '
+                       ) desvios_observados
+                FROM ifs_respostas r
+                JOIN ifs_itens it ON it.id=r.item_id
+                LEFT JOIN ifs_desvios d
+                  ON d.inspecao_id=r.inspecao_id AND d.item_id=r.item_id
                 GROUP BY r.inspecao_id
             ) rx ON rx.inspecao_id=i.id
             WHERE i.ativo=1
@@ -406,13 +426,23 @@ def register_api_bi_routes(blueprint):
                    cc.codigo, cc.descricao, u.nome, c.total_itens_avaliados,
                    c.total_nao_conformidades, c.percentual, c.conceito, c.status,
                    COALESCE(dx.potencial_a,0), COALESCE(dx.potencial_b,0),
-                   COALESCE(dx.potencial_c,0), c.criado_em, c.atualizado_em
+                   COALESCE(dx.potencial_c,0), dx.itens_nao_conformes,
+                   dx.desvios_observados, c.criado_em, c.atualizado_em
             FROM ifs_cliente_inspecoes c
             JOIN usuarios u ON u.id=c.criado_por
             LEFT JOIN centros_custos cc ON cc.id=c.centro_custos_id
             LEFT JOIN (
                 SELECT inspecao_id, SUM(potencial='A') potencial_a,
-                       SUM(potencial='B') potencial_b, SUM(potencial='C') potencial_c
+                       SUM(potencial='B') potencial_b, SUM(potencial='C') potencial_c,
+                       GROUP_CONCAT(
+                           CONCAT(codigo_item, ' - ', descricao_item)
+                           ORDER BY codigo_item, item_id SEPARATOR ' | '
+                       ) itens_nao_conformes,
+                       GROUP_CONCAT(
+                           CASE WHEN TRIM(COALESCE(desvio_observado,''))<>''
+                                THEN CONCAT(codigo_item, ' - ', desvio_observado)
+                           END ORDER BY codigo_item, item_id SEPARATOR ' | '
+                       ) desvios_observados
                 FROM ifs_cliente_desvios GROUP BY inspecao_id
             ) dx ON dx.inspecao_id=c.id
             WHERE c.ativo=1

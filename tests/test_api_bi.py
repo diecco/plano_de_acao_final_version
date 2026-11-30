@@ -112,6 +112,17 @@ class ApiBiStructureTests(unittest.TestCase):
         for campo in ("nota", "potencial_a", "potencial_b", "potencial_c"):
             self.assertIn(campo, self.view)
 
+    def test_ifs_expoe_itens_nao_conformes_sem_mudar_granularidade(self):
+        inicio = self.view.index('@blueprint.route("/api/bi/v1/ifs")')
+        endpoint = self.view[inicio:]
+        self.assertIn("itens_nao_conformes", endpoint)
+        self.assertIn("desvios_observados", endpoint)
+        self.assertIn("GROUP_CONCAT", endpoint)
+        self.assertIn("FROM ifs_respostas r", endpoint)
+        self.assertIn("FROM ifs_cliente_desvios GROUP BY inspecao_id", endpoint)
+        self.assertIn('"base.*"', endpoint)
+        self.assertIn("SET SESSION group_concat_max_len = 65535", self.view)
+
     def test_documentacao_nao_inclui_segredo(self):
         self.assertIn("POWER_BI_API_KEY", self.docs)
         self.assertIn("Web.Contents", self.docs)
