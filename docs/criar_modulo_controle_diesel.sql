@@ -8,10 +8,15 @@ CREATE TABLE IF NOT EXISTS pcpm_abastecimento_mapas (
     criado_por_id INT NULL,
     criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     atualizado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    excluido_em DATETIME NULL,
+    excluido_por INT NULL,
+    exclusao_justificativa VARCHAR(500) NULL,
     CONSTRAINT fk_abast_mapa_responsavel FOREIGN KEY (responsavel_id) REFERENCES usuarios(id),
     CONSTRAINT fk_abast_mapa_criador FOREIGN KEY (criado_por_id) REFERENCES usuarios(id),
+    CONSTRAINT fk_abast_mapa_excluido_por FOREIGN KEY (excluido_por) REFERENCES usuarios(id),
     INDEX idx_abast_mapa_data (data_abastecimento),
-    INDEX idx_abast_mapa_status (status)
+    INDEX idx_abast_mapa_status (status),
+    INDEX idx_abast_mapa_exclusao (excluido_em)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS pcpm_abastecimento_itens (
