@@ -62,6 +62,8 @@ def register_pcpm_abastecimentos_routes(blueprint):
             "periodo": (request.args.get("periodo") or "mes_atual").strip(),
             "status": (request.args.get("status") or "").strip(),
             "responsavel": (request.args.get("responsavel") or "").strip(),
+            "sort": (request.args.get("sort") or "data").strip(),
+            "order": (request.args.get("order") or "desc").strip().lower(),
         }
         if filtros["periodo"] not in {"mes_atual", "mes_anterior", "mes_proximo", "personalizado"}:
             filtros["periodo"] = "mes_atual"
@@ -72,6 +74,23 @@ def register_pcpm_abastecimentos_routes(blueprint):
         )
         if filtros["status"] not in {"", "rascunho", "finalizado", "cancelado"}:
             filtros["status"] = ""
+
+        colunas_ordenacao = {
+            "id": "m.id",
+            "data": "m.data_abastecimento",
+            "responsavel": "u.nome",
+            "turno": "m.turno",
+            "equipamentos": "total_equipamentos",
+            "abastecimentos": "total_abastecimentos",
+            "litros": "total_litros",
+            "status": "m.status",
+        }
+        if filtros["sort"] not in colunas_ordenacao:
+            filtros["sort"] = "data"
+        if filtros["order"] not in {"asc", "desc"}:
+            filtros["order"] = "desc"
+        ordenacao = colunas_ordenacao[filtros["sort"]]
+        direcao = filtros["order"].upper()
 
         where = ["m.data_abastecimento BETWEEN %s AND %s"]
         params = [filtros["data_inicio"], filtros["data_fim"]]
@@ -100,7 +119,7 @@ def register_pcpm_abastecimentos_routes(blueprint):
              WHERE {' AND '.join(where)}
              GROUP BY m.id, m.data_abastecimento, m.turno, m.status, m.criado_em, m.atualizado_em,
                       u.nome, u.matricula, criador.nome
-             ORDER BY m.data_abastecimento DESC, m.id DESC
+             ORDER BY {ordenacao} {direcao}, m.id DESC
             """,
             tuple(params),
         )
