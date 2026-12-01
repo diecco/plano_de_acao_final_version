@@ -1,0 +1,88 @@
+{% extends 'layout.html' %}
+{% block titulo %}Controle de diesel{% endblock %}
+
+{% block conteudo %}
+<div class="page-header"><h2 class="page-title"><i class="bi bi-fuel-pump me-2"></i>Controle de diesel</h2></div>
+<hr>
+
+<div class="card shadow-sm border-0 mb-4"><div class="card-body">
+  <form method="get" class="row g-3 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label" for="periodoDiesel">Período</label>
+      <select name="periodo" id="periodoDiesel" class="form-select">
+        <option value="mes_atual" {% if filtros.periodo == 'mes_atual' %}selected{% endif %}>Este mês</option>
+        <option value="mes_anterior" {% if filtros.periodo == 'mes_anterior' %}selected{% endif %}>Mês anterior</option>
+        <option value="mes_proximo" {% if filtros.periodo == 'mes_proximo' %}selected{% endif %}>Próximo mês</option>
+        <option value="personalizado" {% if filtros.periodo == 'personalizado' %}selected{% endif %}>Período personalizado</option>
+      </select>
+    </div>
+    <div class="col-md-2 periodo-personalizado"><label class="form-label">Data inicial</label><input type="date" name="data_inicio" class="form-control" value="{{ filtros.data_inicio }}"></div>
+    <div class="col-md-2 periodo-personalizado"><label class="form-label">Data final</label><input type="date" name="data_fim" class="form-control" value="{{ filtros.data_fim }}"></div>
+    <div class="col-md-3">
+      <label class="form-label" for="responsavelDiesel">Responsável</label>
+      <input type="search" class="form-control" id="responsavelDiesel" name="responsavel" value="{{ filtros.responsavel }}" placeholder="Nome ou matrícula">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label" for="statusDiesel">Situação</label>
+      <select name="status" id="statusDiesel" class="form-select">
+        <option value="">Todas</option>
+        <option value="rascunho" {% if filtros.status == 'rascunho' %}selected{% endif %}>Rascunho</option>
+        <option value="finalizado" {% if filtros.status == 'finalizado' %}selected{% endif %}>Finalizado</option>
+        <option value="cancelado" {% if filtros.status == 'cancelado' %}selected{% endif %}>Cancelado</option>
+      </select>
+    </div>
+    <div class="col-12"><div class="d-flex justify-content-end gap-2">
+      <button class="btn btn-laranja" title="Filtrar" aria-label="Filtrar"><i class="bi bi-funnel"></i></button>
+      <a class="btn btn-cinza" href="{{ url_for('main.listar_mapas_abastecimento') }}" title="Limpar filtros" aria-label="Limpar filtros"><i class="bi bi-arrow-clockwise"></i></a>
+      <a class="btn btn-laranja" href="{{ url_for('main.novo_mapa_abastecimento') }}" title="Lançar novo mapa"><i class="bi bi-plus-circle me-1"></i>Lançar novo mapa</a>
+    </div></div>
+  </form>
+</div></div>
+
+<div class="card shadow-sm border-0"><div class="card-body"><div class="table-responsive">
+  <table class="table table-bordered align-middle mb-0">
+    <thead><tr>
+      <th class="text-center">Mapa</th>
+      <th class="text-center">Data</th>
+      <th>Responsável</th>
+      <th class="text-center">Turno</th>
+      <th class="text-center">Equipamentos</th>
+      <th class="text-center">Abastecimentos</th>
+      <th class="text-center">Total de litros</th>
+      <th class="text-center">Situação</th>
+      <th class="text-center">Ações</th>
+    </tr></thead>
+    <tbody>
+    {% for mapa in mapas %}<tr>
+      <td class="text-center fw-semibold">#{{ mapa.id }}</td>
+      <td class="text-center">{{ mapa.data_abastecimento.strftime('%d/%m/%Y') }}</td>
+      <td><strong>{{ mapa.responsavel_nome }}</strong>{% if mapa.responsavel_matricula %}<br><small class="text-muted">{{ mapa.responsavel_matricula }}</small>{% endif %}</td>
+      <td class="text-center">{{ mapa.turno }}</td>
+      <td class="text-center">{{ mapa.total_equipamentos }}</td>
+      <td class="text-center">{{ mapa.total_abastecimentos }}</td>
+      <td class="text-center fw-semibold">{{ '{:,.1f}'.format(mapa.total_litros|float).replace(',', 'X').replace('.', ',').replace('X', '.') }} L</td>
+      <td class="text-center"><span class="badge {{ 'bg-warning text-dark' if mapa.status == 'rascunho' else ('bg-success' if mapa.status == 'finalizado' else 'bg-secondary') }}">{{ {'rascunho':'Rascunho','finalizado':'Finalizado','cancelado':'Cancelado'}.get(mapa.status, mapa.status) }}</span></td>
+      <td class="text-center">{% if mapa.status == 'rascunho' %}<a class="btn-acao-icon" href="{{ url_for('main.novo_mapa_abastecimento', mapa_id=mapa.id) }}" title="Continuar preenchimento" aria-label="Continuar preenchimento"><i class="bi bi-pencil-square"></i></a>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+    </tr>{% else %}<tr><td colspan="9" class="text-center text-muted py-4">Nenhum mapa de abastecimento encontrado para os filtros selecionados.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div></div></div>
+
+<script>
+(() => {
+  const periodo = document.getElementById('periodoDiesel');
+  const grupos = document.querySelectorAll('.periodo-personalizado');
+  const atualizar = () => {
+    const personalizado = periodo.value === 'personalizado';
+    grupos.forEach(grupo => {
+      grupo.classList.toggle('d-none', !personalizado);
+      const campo = grupo.querySelector('input');
+      campo.disabled = !personalizado;
+      campo.required = personalizado;
+    });
+  };
+  periodo.addEventListener('change', atualizar);
+  atualizar();
+})();
+</script>
+{% endblock %}
