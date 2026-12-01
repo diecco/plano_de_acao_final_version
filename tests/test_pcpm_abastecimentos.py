@@ -62,6 +62,8 @@ class ControleDieselTest(unittest.TestCase):
         self.assertIn('@blueprint.route("/pcpm/abastecimentos", methods=["GET"])', view)
         self.assertIn('aria-label="Lançar novo mapa"', template)
         self.assertNotIn('me-1"></i>Lançar novo mapa', template)
+        self.assertIn('class="col-lg-auto ms-lg-auto"', template)
+        self.assertNotIn('class="col-12"><div class="d-flex justify-content-end gap-2"', template)
         self.assertIn("Total de litros", template)
         self.assertIn("main.listar_mapas_abastecimento", sidebar)
         self.assertIn("Controle de diesel", sidebar)
