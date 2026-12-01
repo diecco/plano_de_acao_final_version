@@ -80,11 +80,16 @@ class ControleDieselTest(unittest.TestCase):
 
     def test_validacoes_de_horimetro_e_preenchimento_conjunto(self):
         view = (ROOT / "app/views/pcpm_abastecimentos.py").read_text(encoding="utf-8")
+        template = (ROOT / "app/templates/pcpm_abastecimento_novo.html").read_text(encoding="utf-8")
         self.assertIn("preencha horímetro e litros", view)
         self.assertIn("ROW_NUMBER() OVER", view)
         self.assertIn("primeiro < anterior", view)
         self.assertIn("segundo <= primeiro", view)
         self.assertIn("informe o 1º abastecimento antes de preencher o 2º", view)
+        self.assertIn("AS ultimo_horimetro", view)
+        self.assertIn('data-last-hour=', template)
+        self.assertIn("function setFieldError", template)
+        self.assertIn("scrollIntoView", template)
 
 
 if __name__ == "__main__":
