@@ -152,7 +152,17 @@ def register_pcpm_abastecimentos_routes(blueprint):
                    e.marca,
                    e.modelo,
                    te.nome AS tipo_nome,
-                   te.tag AS tipo_tag
+                   te.tag AS tipo_tag,
+                   (
+                       SELECT i.horimetro
+                         FROM pcpm_abastecimento_itens i
+                         JOIN pcpm_abastecimento_mapas m ON m.id = i.mapa_id
+                        WHERE i.equipamento_id = e.id
+                          AND m.status = 'finalizado'
+                        ORDER BY m.data_abastecimento DESC,
+                                 i.numero_abastecimento DESC, i.id DESC
+                        LIMIT 1
+                   ) AS ultimo_horimetro
               FROM pcpm_equipamentos e
               JOIN pcpm_tipos_equipamento te ON te.id = e.tipo_equipamento_id
              WHERE e.ativo = 1
