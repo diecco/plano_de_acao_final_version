@@ -5,6 +5,7 @@ from pathlib import Path
 from datetime import date
 
 from app.views.pcpm_abastecimentos import TURNOS, _decimal_br, _resolver_periodo
+from app.views.pcpm_equipamentos import _decimal_positivo_opcional
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -90,6 +91,18 @@ class ControleDieselTest(unittest.TestCase):
         self.assertIn('data-last-hour=', template)
         self.assertIn("function setFieldError", template)
         self.assertIn("scrollIntoView", template)
+
+    def test_capacidade_do_tanque_no_cadastro_de_equipamento(self):
+        self.assertEqual(_decimal_positivo_opcional("1.250,5"), Decimal("1250.5"))
+        self.assertIsNone(_decimal_positivo_opcional(""))
+        with self.assertRaises(ValueError):
+            _decimal_positivo_opcional("0")
+        view = (ROOT / "app/views/pcpm_equipamentos.py").read_text(encoding="utf-8")
+        template = (ROOT / "app/templates/equipamentos.html").read_text(encoding="utf-8")
+        migration = (ROOT / "docs/adicionar_capacidade_tanque_equipamentos.sql").read_text(encoding="utf-8")
+        self.assertIn("capacidade_tanque_litros", view)
+        self.assertIn("Capacidade do tanque (L)", template)
+        self.assertIn("DECIMAL(12,2) NULL", migration)
 
 
 if __name__ == "__main__":

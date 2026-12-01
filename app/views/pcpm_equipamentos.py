@@ -1,7 +1,24 @@
+from decimal import Decimal, InvalidOperation
+
 from flask import flash, redirect, render_template, request, url_for
 
 from app.decorators import login_required, module_required
 from app.utils.db import get_db_connection
+
+
+def _decimal_positivo_opcional(valor):
+    texto = (valor or '').strip()
+    if not texto:
+        return None
+    try:
+        if ',' in texto:
+            texto = texto.replace('.', '').replace(',', '.')
+        numero = Decimal(texto)
+    except InvalidOperation:
+        raise ValueError('Informe uma capacidade de tanque válida.')
+    if not numero.is_finite() or numero <= 0:
+        raise ValueError('A capacidade do tanque deve ser maior que zero.')
+    return numero
 
 
 def register_pcpm_equipamentos_routes(blueprint):
@@ -259,6 +276,7 @@ def register_pcpm_equipamentos_routes(blueprint):
                 e.codigo_frota,
                 e.marca,
                 e.modelo,
+                e.capacidade_tanque_litros,
                 e.ativo,
                 te.tag AS tipo_tag,
                 te.nome AS tipo_nome,
@@ -299,6 +317,13 @@ def register_pcpm_equipamentos_routes(blueprint):
 
         marca = (request.form.get('marca') or '').strip()
         modelo = (request.form.get('modelo') or '').strip()
+        try:
+            capacidade_tanque_litros = _decimal_positivo_opcional(
+                request.form.get('capacidade_tanque_litros')
+            )
+        except ValueError as exc:
+            flash(str(exc), 'warning')
+            return redirect(url_for('main.equipamentos'))
 
         if not tipo_equipamento_id:
             flash('Selecione o tipo de equipamento.', 'warning')
@@ -367,15 +392,17 @@ def register_pcpm_equipamentos_routes(blueprint):
                     codigo_frota,
                     marca,
                     modelo,
+                    capacidade_tanque_litros,
                     ativo
                 )
-                VALUES (%s, %s, %s, %s, %s, 1)
+                VALUES (%s, %s, %s, %s, %s, %s, 1)
             """, (
                 tipo_equipamento_id,
                 centro_custo_id,
                 codigo_frota,
                 marca,
-                modelo
+                modelo,
+                capacidade_tanque_litros
             ))
 
             conn.commit()
@@ -408,6 +435,13 @@ def register_pcpm_equipamentos_routes(blueprint):
 
         marca = (request.form.get('marca') or '').strip()
         modelo = (request.form.get('modelo') or '').strip()
+        try:
+            capacidade_tanque_litros = _decimal_positivo_opcional(
+                request.form.get('capacidade_tanque_litros')
+            )
+        except ValueError as exc:
+            flash(str(exc), 'warning')
+            return redirect(url_for('main.equipamentos'))
 
         if not tipo_equipamento_id:
             flash('Selecione o tipo de equipamento.', 'warning')
@@ -476,7 +510,8 @@ def register_pcpm_equipamentos_routes(blueprint):
                     centro_custo_id = %s,
                     codigo_frota = %s,
                     marca = %s,
-                    modelo = %s
+                    modelo = %s,
+                    capacidade_tanque_litros = %s
                 WHERE id = %s
             """, (
                 tipo_equipamento_id,
@@ -484,6 +519,7 @@ def register_pcpm_equipamentos_routes(blueprint):
                 codigo_frota,
                 marca,
                 modelo,
+                capacidade_tanque_litros,
                 id
             ))
 

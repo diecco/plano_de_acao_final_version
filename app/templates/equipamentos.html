@@ -109,6 +109,7 @@
                         <th style="width: 180px;">Tipo</th>
                         <th style="width: 160px;">Marca</th>
                         <th style="width: 160px;">Modelo</th>
+                        <th style="width: 130px;" class="text-center">Tanque</th>
                         <th>Centro de Custo</th>
                         <th style="width: 120px;" class="text-center">Status</th>
                         <th style="width: 140px;" class="text-center">Ações</th>
@@ -140,6 +141,14 @@
                             {{ equipamento.modelo }}
                         </td>
 
+                        <td class="text-center">
+                            {% if equipamento.capacidade_tanque_litros is not none %}
+                                {{ '{:,.1f}'.format(equipamento.capacidade_tanque_litros|float).replace(',', 'X').replace('.', ',').replace('X', '.') }} L
+                            {% else %}
+                                <span class="text-muted">—</span>
+                            {% endif %}
+                        </td>
+
                         <td>
                             {{ equipamento.centro_custo_codigo }} - {{ equipamento.centro_custo_descricao }}
                         </td>
@@ -166,7 +175,8 @@
                                         data-codigo-frota="{{ equipamento.codigo_frota }}"
                                         data-numero-frota="{{ equipamento.codigo_frota.split('-')[-1] if equipamento.codigo_frota else '' }}"
                                         data-marca="{{ equipamento.marca }}"
-                                        data-modelo="{{ equipamento.modelo }}">
+                                        data-modelo="{{ equipamento.modelo }}"
+                                        data-capacidade-tanque="{{ equipamento.capacidade_tanque_litros if equipamento.capacidade_tanque_litros is not none else '' }}">
                                     <i class="bi bi-pencil-square"></i>
                                 </button>
 
@@ -197,7 +207,7 @@
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="8" class="text-center">
+                        <td colspan="9" class="text-center">
                             Nenhum equipamento cadastrado.
                         </td>
                     </tr>
@@ -300,7 +310,18 @@
                                    placeholder="Ex: GDP25VX">
                         </div>
 
-                        <div class="col-12">
+                        <div class="col-md-6">
+                            <label for="cad_capacidade_tanque" class="form-label">Capacidade do tanque (L)</label>
+                            <input type="text"
+                                   inputmode="decimal"
+                                   name="capacidade_tanque_litros"
+                                   id="cad_capacidade_tanque"
+                                   class="form-control"
+                                   placeholder="Ex: 150,0">
+                            <div class="form-text">Pode ser preenchida posteriormente.</div>
+                        </div>
+
+                        <div class="col-md-6">
                             <label for="cad_centro_custo_id" class="form-label">Centro de Custo</label>
                             <select class="form-select"
                                     id="cad_centro_custo_id"
@@ -428,7 +449,18 @@
                                    required>
                         </div>
 
-                        <div class="col-12">
+                        <div class="col-md-6">
+                            <label for="edit_capacidade_tanque" class="form-label">Capacidade do tanque (L)</label>
+                            <input type="text"
+                                   inputmode="decimal"
+                                   name="capacidade_tanque_litros"
+                                   id="edit_capacidade_tanque"
+                                   class="form-control"
+                                   placeholder="Ex: 150,0">
+                            <div class="form-text">Pode ser preenchida posteriormente.</div>
+                        </div>
+
+                        <div class="col-md-6">
                             <label for="edit_centro_custo_id" class="form-label">Centro de Custo</label>
                             <select class="form-select"
                                     id="edit_centro_custo_id"
@@ -515,6 +547,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const numeroFrota = button.getAttribute('data-numero-frota');
             const marca = button.getAttribute('data-marca');
             const modelo = button.getAttribute('data-modelo');
+            const capacidadeTanque = button.getAttribute('data-capacidade-tanque');
 
             const form = document.getElementById('formEditarEquipamento');
             const actionTemplate = form.getAttribute('data-action-template');
@@ -526,6 +559,9 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('edit_codigo_frota').value = numeroFrota;
             document.getElementById('edit_marca').value = marca;
             document.getElementById('edit_modelo').value = modelo;
+            document.getElementById('edit_capacidade_tanque').value = capacidadeTanque
+                ? Number(capacidadeTanque).toLocaleString('pt-BR', {minimumFractionDigits: 1, maximumFractionDigits: 2})
+                : '';
 
             atualizarPrefixoFrota('edit_tipo_equipamento_id', 'edit_prefixo_frota', 'edit_ajuda_codigo_frota');
         });
