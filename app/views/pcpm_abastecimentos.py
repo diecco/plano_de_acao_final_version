@@ -92,7 +92,7 @@ def register_pcpm_abastecimentos_routes(blueprint):
         ordenacao = colunas_ordenacao[filtros["sort"]]
         direcao = filtros["order"].upper()
 
-        where = ["m.data_abastecimento BETWEEN %s AND %s"]
+        where = ["m.excluido_em IS NULL", "m.data_abastecimento BETWEEN %s AND %s"]
         params = [filtros["data_inicio"], filtros["data_fim"]]
         if filtros["status"]:
             where.append("m.status = %s")
@@ -127,6 +127,74 @@ def register_pcpm_abastecimentos_routes(blueprint):
         conn.close()
         return render_template("pcpm_abastecimentos.html", mapas=mapas, filtros=filtros)
 
+    @blueprint.route("/pcpm/abastecimentos/<int:mapa_id>", methods=["GET"])
+    @login_required
+    @module_required("acesso_pcpm")
+    def visualizar_mapa_abastecimento(mapa_id):
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute(
+            """
+            SELECT m.id, m.data_abastecimento, m.turno, m.status, m.criado_em, m.atualizado_em,
+                   u.nome AS responsavel_nome, u.matricula AS responsavel_matricula,
+                   criador.nome AS criado_por_nome
+              FROM pcpm_abastecimento_mapas m
+              JOIN usuarios u ON u.id = m.responsavel_id
+              LEFT JOIN usuarios criador ON criador.id = m.criado_por_id
+             WHERE m.id = %s AND m.excluido_em IS NULL
+            """,
+            (mapa_id,),
+        )
+        mapa = cursor.fetchone()
+        if not mapa:
+            conn.close()
+            flash("Mapa de abastecimento não encontrado.", "warning")
+            return redirect(url_for("main.listar_mapas_abastecimento"))
+        cursor.execute(
+            """
+            SELECT i.numero_abastecimento, i.horimetro, i.litros, i.observacao,
+                   e.codigo_frota, e.marca, e.modelo, te.nome AS tipo_nome
+              FROM pcpm_abastecimento_itens i
+              JOIN pcpm_equipamentos e ON e.id = i.equipamento_id
+              JOIN pcpm_tipos_equipamento te ON te.id = e.tipo_equipamento_id
+             WHERE i.mapa_id = %s
+             ORDER BY e.codigo_frota, i.numero_abastecimento
+            """,
+            (mapa_id,),
+        )
+        itens = cursor.fetchall()
+        conn.close()
+        mapa["total_litros"] = sum((Decimal(str(item["litros"])) for item in itens), Decimal("0"))
+        mapa["total_equipamentos"] = len({item["codigo_frota"] for item in itens})
+        return render_template("pcpm_abastecimento_detalhe.html", mapa=mapa, itens=itens)
+
+    @blueprint.route("/pcpm/abastecimentos/<int:mapa_id>/excluir", methods=["POST"])
+    @login_required
+    @module_required("acesso_pcpm")
+    def excluir_mapa_abastecimento(mapa_id):
+        justificativa = (request.form.get("justificativa") or "").strip()
+        if len(justificativa) < 5:
+            flash("Informe uma justificativa com pelo menos 5 caracteres.", "warning")
+            return redirect(url_for("main.listar_mapas_abastecimento"))
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            UPDATE pcpm_abastecimento_mapas
+               SET excluido_em = NOW(), excluido_por = %s, exclusao_justificativa = %s
+             WHERE id = %s AND excluido_em IS NULL
+            """,
+            (session.get("usuario_id"), justificativa[:500], mapa_id),
+        )
+        alterados = cursor.rowcount
+        conn.commit()
+        conn.close()
+        if alterados:
+            flash("Mapa excluído logicamente com sucesso.", "success")
+        else:
+            flash("Mapa não encontrado ou já excluído.", "warning")
+        return redirect(url_for("main.listar_mapas_abastecimento"))
+
     @blueprint.route("/pcpm/abastecimentos/novo", methods=["GET"])
     @login_required
     @module_required("acesso_pcpm")
@@ -160,6 +228,8 @@ def register_pcpm_abastecimentos_routes(blueprint):
                          JOIN pcpm_abastecimento_mapas m ON m.id = i.mapa_id
                         WHERE i.equipamento_id = e.id
                           AND m.status = 'finalizado'
+                          AND m.excluido_em IS NULL
+                          AND (%s IS NULL OR m.id <> %s)
                         ORDER BY m.data_abastecimento DESC,
                                  i.numero_abastecimento DESC, i.id DESC
                         LIMIT 1
@@ -169,24 +239,25 @@ def register_pcpm_abastecimentos_routes(blueprint):
              WHERE e.ativo = 1
                AND te.ativo = 1
              ORDER BY e.codigo_frota, te.nome
-            """
+            """,
+            (mapa_id, mapa_id),
         )
         equipamentos = cursor.fetchall()
         if mapa_id:
             cursor.execute(
                 """
-                SELECT m.id, m.data_abastecimento, m.responsavel_id, m.turno,
+                SELECT m.id, m.data_abastecimento, m.responsavel_id, m.turno, m.status,
                        u.nome AS responsavel_nome, u.matricula AS responsavel_matricula
                   FROM pcpm_abastecimento_mapas m
                   JOIN usuarios u ON u.id = m.responsavel_id
-                 WHERE m.id = %s AND m.status = 'rascunho'
+                 WHERE m.id = %s AND m.excluido_em IS NULL
                 """,
                 (mapa_id,),
             )
             mapa = cursor.fetchone()
             if not mapa:
                 conn.close()
-                flash("Rascunho não encontrado ou já finalizado.", "warning")
+                flash("Mapa não encontrado ou excluído.", "warning")
                 return redirect(url_for("main.listar_mapas_abastecimento"))
             cursor.execute(
                 """
@@ -315,6 +386,7 @@ def register_pcpm_abastecimentos_routes(blueprint):
                               FROM pcpm_abastecimento_itens i
                               JOIN pcpm_abastecimento_mapas m ON m.id = i.mapa_id
                              WHERE m.status = 'finalizado'
+                               AND m.excluido_em IS NULL
                                AND i.equipamento_id IN ({placeholders})
                                {exclusao_mapa}
                            ) historico
@@ -347,11 +419,11 @@ def register_pcpm_abastecimentos_routes(blueprint):
 
             if mapa_id:
                 cursor.execute(
-                    "SELECT id FROM pcpm_abastecimento_mapas WHERE id = %s AND status = 'rascunho' FOR UPDATE",
+                    "SELECT id FROM pcpm_abastecimento_mapas WHERE id = %s AND excluido_em IS NULL FOR UPDATE",
                     (mapa_id,),
                 )
                 if not cursor.fetchone():
-                    raise ValueError("Rascunho não encontrado ou já finalizado.")
+                    raise ValueError("Mapa não encontrado ou excluído.")
                 cursor.execute(
                     """
                     UPDATE pcpm_abastecimento_mapas

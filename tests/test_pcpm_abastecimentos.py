@@ -112,6 +112,22 @@ class ControleDieselTest(unittest.TestCase):
         self.assertIn("data-tank-capacity", template)
         self.assertIn("Máximo:", template)
 
+    def test_acoes_de_visualizacao_edicao_e_exclusao_logica(self):
+        view = (ROOT / "app/views/pcpm_abastecimentos.py").read_text(encoding="utf-8")
+        listing = (ROOT / "app/templates/pcpm_abastecimentos.html").read_text(encoding="utf-8")
+        detail = (ROOT / "app/templates/pcpm_abastecimento_detalhe.html").read_text(encoding="utf-8")
+        migration = (ROOT / "docs/adicionar_exclusao_logica_mapas_abastecimento.sql").read_text(encoding="utf-8")
+        self.assertIn("def visualizar_mapa_abastecimento", view)
+        self.assertIn("def excluir_mapa_abastecimento", view)
+        self.assertIn("m.excluido_em IS NULL", view)
+        self.assertIn("exclusao_justificativa = %s", view)
+        self.assertIn('aria-label="Visualizar mapa"', listing)
+        self.assertIn('aria-label="Editar mapa"', listing)
+        self.assertIn('aria-label="Excluir mapa"', listing)
+        self.assertIn('name="justificativa"', listing)
+        self.assertIn("Mapa de abastecimento #", detail)
+        self.assertIn("fk_abast_mapa_excluido_por", migration)
+
 
 if __name__ == "__main__":
     unittest.main()

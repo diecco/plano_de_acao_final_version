@@ -68,11 +68,35 @@
       <td class="text-center">{{ mapa.total_abastecimentos }}</td>
       <td class="text-center fw-semibold">{{ '{:,.1f}'.format(mapa.total_litros|float).replace(',', 'X').replace('.', ',').replace('X', '.') }} L</td>
       <td class="text-center"><span class="badge {{ 'bg-warning text-dark' if mapa.status == 'rascunho' else ('bg-success' if mapa.status == 'finalizado' else 'bg-secondary') }}">{{ {'rascunho':'Rascunho','finalizado':'Finalizado','cancelado':'Cancelado'}.get(mapa.status, mapa.status) }}</span></td>
-      <td class="text-center">{% if mapa.status == 'rascunho' %}<a class="btn-acao-icon" href="{{ url_for('main.novo_mapa_abastecimento', mapa_id=mapa.id) }}" title="Continuar preenchimento" aria-label="Continuar preenchimento"><i class="bi bi-pencil-square"></i></a>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+      <td class="text-center"><div class="d-flex justify-content-center gap-2">
+        <a class="btn-acao-icon" href="{{ url_for('main.visualizar_mapa_abastecimento', mapa_id=mapa.id) }}" title="Visualizar mapa" aria-label="Visualizar mapa"><i class="bi bi-eye"></i></a>
+        <a class="btn-acao-icon" href="{{ url_for('main.novo_mapa_abastecimento', mapa_id=mapa.id) }}" title="Editar mapa" aria-label="Editar mapa"><i class="bi bi-pencil-square"></i></a>
+        <button type="button" class="btn-acao-icon btn-excluir-mapa" data-bs-toggle="modal" data-bs-target="#modalExcluirMapa" data-mapa-id="{{ mapa.id }}" title="Excluir mapa" aria-label="Excluir mapa"><i class="bi bi-trash"></i></button>
+      </div></td>
     </tr>{% else %}<tr><td colspan="9" class="text-center text-muted py-4">Nenhum mapa de abastecimento encontrado para os filtros selecionados.</td></tr>{% endfor %}
     </tbody>
   </table>
 </div></div></div>
+
+<div class="modal fade" id="modalExcluirMapa" tabindex="-1" aria-labelledby="modalExcluirMapaLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <form method="post" id="formExcluirMapa" data-action-template="{{ url_for('main.excluir_mapa_abastecimento', mapa_id=0) }}">
+      <div class="modal-header modal-header-trackplan">
+        <h5 class="modal-title" id="modalExcluirMapaLabel"><i class="bi bi-trash me-2"></i>Excluir mapa de abastecimento</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+      <div class="modal-body">
+        <p>O mapa <strong id="mapaExcluirNumero"></strong> será removido da listagem, mas seus dados permanecerão preservados.</p>
+        <label class="form-label" for="justificativaExclusaoMapa">Justificativa *</label>
+        <textarea class="form-control" id="justificativaExclusaoMapa" name="justificativa" rows="4" minlength="5" maxlength="500" required placeholder="Informe o motivo da exclusão"></textarea>
+      </div>
+      <div class="modal-footer justify-content-between">
+        <button type="button" class="btn btn-cinza" data-bs-dismiss="modal">Voltar</button>
+        <button type="submit" class="btn btn-laranja">Excluir</button>
+      </div>
+    </form>
+  </div></div>
+</div>
 
 <script>
 (() => {
@@ -89,6 +113,15 @@
   };
   periodo.addEventListener('change', atualizar);
   atualizar();
+
+  const modalExcluir = document.getElementById('modalExcluirMapa');
+  modalExcluir.addEventListener('show.bs.modal', event => {
+    const mapaId = event.relatedTarget.dataset.mapaId;
+    const form = document.getElementById('formExcluirMapa');
+    form.action = form.dataset.actionTemplate.replace('/0/', `/${mapaId}/`);
+    document.getElementById('mapaExcluirNumero').textContent = `#${mapaId}`;
+    document.getElementById('justificativaExclusaoMapa').value = '';
+  });
 })();
 </script>
 {% endblock %}
