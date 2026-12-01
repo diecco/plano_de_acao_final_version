@@ -35,6 +35,9 @@ def register_pcpm_abastecimentos_routes(blueprint):
     def novo_mapa_abastecimento():
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
+        mapa_id = request.args.get("mapa_id", type=int)
+        mapa = None
+        valores = {}
         cursor.execute(
             """
             SELECT id, matricula, nome
@@ -60,12 +63,43 @@ def register_pcpm_abastecimentos_routes(blueprint):
             """
         )
         equipamentos = cursor.fetchall()
+        if mapa_id:
+            cursor.execute(
+                """
+                SELECT m.id, m.data_abastecimento, m.responsavel_id, m.turno,
+                       u.nome AS responsavel_nome, u.matricula AS responsavel_matricula
+                  FROM pcpm_abastecimento_mapas m
+                  JOIN usuarios u ON u.id = m.responsavel_id
+                 WHERE m.id = %s AND m.status = 'rascunho'
+                """,
+                (mapa_id,),
+            )
+            mapa = cursor.fetchone()
+            if not mapa:
+                conn.close()
+                flash("Rascunho não encontrado ou já finalizado.", "warning")
+                return redirect(url_for("main.novo_mapa_abastecimento"))
+            cursor.execute(
+                """
+                SELECT equipamento_id, numero_abastecimento, horimetro, litros, observacao
+                  FROM pcpm_abastecimento_itens
+                 WHERE mapa_id = %s
+                """,
+                (mapa_id,),
+            )
+            for item in cursor.fetchall():
+                equipamento = valores.setdefault(item["equipamento_id"], {"abastecimentos": {}})
+                equipamento["abastecimentos"][item["numero_abastecimento"]] = item
+                if item.get("observacao"):
+                    equipamento["observacao"] = item["observacao"]
         conn.close()
         return render_template(
             "pcpm_abastecimento_novo.html",
             colaboradores=colaboradores,
             equipamentos=equipamentos,
             turnos=TURNOS,
+            mapa=mapa,
+            valores=valores,
         )
 
     @blueprint.route("/pcpm/abastecimentos/salvar", methods=["POST"])
@@ -77,6 +111,7 @@ def register_pcpm_abastecimentos_routes(blueprint):
         data_texto = (request.form.get("data_abastecimento") or "").strip()
         responsavel_id = request.form.get("responsavel_id")
         turno = (request.form.get("turno") or "").strip()
+        mapa_id = request.form.get("mapa_id", type=int)
 
         if not data_texto or not responsavel_id or turno not in TURNOS:
             flash("Informe a data, selecione o responsável e escolha o turno.", "warning")
@@ -91,6 +126,7 @@ def register_pcpm_abastecimentos_routes(blueprint):
         lancamentos = []
         erros = []
         for equipamento_id in ids:
+            observacao = (request.form.get(f"observacao_{equipamento_id}") or "").strip()[:500] or None
             for numero in (1, 2):
                 horimetro_raw = request.form.get(f"horimetro_{numero}_{equipamento_id}")
                 litros_raw = request.form.get(f"litros_{numero}_{equipamento_id}")
@@ -106,7 +142,7 @@ def register_pcpm_abastecimentos_routes(blueprint):
                 if horimetro is None or horimetro < 0 or litros is None or litros <= 0:
                     erros.append(f"Há valor inválido no {numero}º abastecimento.")
                     continue
-                lancamentos.append((int(equipamento_id), numero, horimetro, litros))
+                lancamentos.append((int(equipamento_id), numero, horimetro, litros, observacao))
 
         if erros:
             flash(erros[0], "warning")
@@ -132,21 +168,38 @@ def register_pcpm_abastecimentos_routes(blueprint):
                 if validos != set(equipamento_ids):
                     raise ValueError("Um dos equipamentos selecionados não está ativo.")
 
-            cursor.execute(
-                """
-                INSERT INTO pcpm_abastecimento_mapas
-                    (data_abastecimento, responsavel_id, turno, status, criado_por_id)
-                VALUES (%s, %s, %s, %s, %s)
-                """,
-                (data_abastecimento, responsavel_id, turno, status, session.get("usuario_id")),
-            )
-            mapa_id = cursor.lastrowid
+            if mapa_id:
+                cursor.execute(
+                    "SELECT id FROM pcpm_abastecimento_mapas WHERE id = %s AND status = 'rascunho' FOR UPDATE",
+                    (mapa_id,),
+                )
+                if not cursor.fetchone():
+                    raise ValueError("Rascunho não encontrado ou já finalizado.")
+                cursor.execute(
+                    """
+                    UPDATE pcpm_abastecimento_mapas
+                       SET data_abastecimento = %s, responsavel_id = %s, turno = %s, status = %s
+                     WHERE id = %s
+                    """,
+                    (data_abastecimento, responsavel_id, turno, status, mapa_id),
+                )
+                cursor.execute("DELETE FROM pcpm_abastecimento_itens WHERE mapa_id = %s", (mapa_id,))
+            else:
+                cursor.execute(
+                    """
+                    INSERT INTO pcpm_abastecimento_mapas
+                        (data_abastecimento, responsavel_id, turno, status, criado_por_id)
+                    VALUES (%s, %s, %s, %s, %s)
+                    """,
+                    (data_abastecimento, responsavel_id, turno, status, session.get("usuario_id")),
+                )
+                mapa_id = cursor.lastrowid
             if lancamentos:
                 cursor.executemany(
                     """
                     INSERT INTO pcpm_abastecimento_itens
-                        (mapa_id, equipamento_id, numero_abastecimento, horimetro, litros)
-                    VALUES (%s, %s, %s, %s, %s)
+                        (mapa_id, equipamento_id, numero_abastecimento, horimetro, litros, observacao)
+                    VALUES (%s, %s, %s, %s, %s, %s)
                     """,
                     [(mapa_id, *item) for item in lancamentos],
                 )
@@ -158,4 +211,6 @@ def register_pcpm_abastecimentos_routes(blueprint):
             return redirect(url_for("main.novo_mapa_abastecimento"))
         conn.close()
         flash("Mapa salvo como rascunho." if status == "rascunho" else "Mapa de abastecimento salvo com sucesso.", "success")
+        if status == "rascunho":
+            return redirect(url_for("main.novo_mapa_abastecimento", mapa_id=mapa_id))
         return redirect(url_for("main.novo_mapa_abastecimento"))

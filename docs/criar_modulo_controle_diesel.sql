@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS pcpm_abastecimento_itens (
     numero_abastecimento TINYINT UNSIGNED NOT NULL,
     horimetro DECIMAL(12,2) NOT NULL,
     litros DECIMAL(12,2) NOT NULL,
+    observacao VARCHAR(500) NULL,
     criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_abast_item_mapa FOREIGN KEY (mapa_id) REFERENCES pcpm_abastecimento_mapas(id) ON DELETE CASCADE,
     CONSTRAINT fk_abast_item_equip FOREIGN KEY (equipamento_id) REFERENCES pcpm_equipamentos(id),

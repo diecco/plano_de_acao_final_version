@@ -22,7 +22,8 @@ class ControleDieselTest(unittest.TestCase):
 
     def test_template_nao_preenche_data_automaticamente(self):
         template = (ROOT / "app/templates/pcpm_abastecimento_novo.html").read_text(encoding="utf-8")
-        self.assertIn('name="data_abastecimento" required', template)
+        self.assertIn('name="data_abastecimento" value=', template)
+        self.assertIn("if mapa else ''", template)
         self.assertNotIn('value="{{ data_atual', template)
         self.assertIn("1º abastecimento", template)
         self.assertIn("2º abastecimento", template)
@@ -32,6 +33,16 @@ class ControleDieselTest(unittest.TestCase):
         self.assertIn("pcpm_abastecimento_mapas", migration)
         self.assertIn("pcpm_abastecimento_itens", migration)
         self.assertIn("numero_abastecimento", migration)
+        self.assertIn("observacao VARCHAR(500)", migration)
+
+    def test_rascunho_reabre_e_atualiza_mesmo_mapa(self):
+        view = (ROOT / "app/views/pcpm_abastecimentos.py").read_text(encoding="utf-8")
+        template = (ROOT / "app/templates/pcpm_abastecimento_novo.html").read_text(encoding="utf-8")
+        self.assertIn('request.args.get("mapa_id", type=int)', view)
+        self.assertIn("DELETE FROM pcpm_abastecimento_itens", view)
+        self.assertIn('url_for("main.novo_mapa_abastecimento", mapa_id=mapa_id)', view)
+        self.assertIn('name="mapa_id"', template)
+        self.assertIn("Observações", template)
 
 
 if __name__ == "__main__":
