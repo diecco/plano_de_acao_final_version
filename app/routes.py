@@ -34,6 +34,7 @@ from app.views.observacao_comportamental import (
     register_observacao_comportamental_routes,
 )
 from app.views.pcpm_cadastros import register_pcpm_cadastros_routes
+from app.views.pcpm_abastecimentos import register_pcpm_abastecimentos_routes
 from app.views.pcpm_checklist import register_pcpm_checklist_routes
 from app.views.pcpm_equipamentos import register_pcpm_equipamentos_routes
 from app.views.pcpm_movimentacoes import register_pcpm_movimentacoes_routes
@@ -79,6 +80,7 @@ register_matriz_capacitacao_routes(main_routes)
 register_melhorias_routes(main_routes)
 register_monitoramento_aplicacao_routes(main_routes)
 register_pcpm_cadastros_routes(main_routes)
+register_pcpm_abastecimentos_routes(main_routes)
 register_pcpm_checklist_routes(main_routes)
 register_pcpm_equipamentos_routes(main_routes)
 register_pcpm_movimentacoes_routes(main_routes)
