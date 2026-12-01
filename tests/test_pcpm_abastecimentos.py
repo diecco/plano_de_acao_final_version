@@ -44,6 +44,15 @@ class ControleDieselTest(unittest.TestCase):
         self.assertIn('name="mapa_id"', template)
         self.assertIn("Observações", template)
 
+    def test_layout_e_numeros_seguem_padrao_visual(self):
+        template = (ROOT / "app/templates/pcpm_abastecimento_novo.html").read_text(encoding="utf-8")
+        self.assertIn("--trackplan-orange", template)
+        self.assertIn("group-first,.group-second", template)
+        self.assertIn('<col style="width:32%">', template)
+        self.assertIn("minimumFractionDigits:1,maximumFractionDigits:1", template)
+        self.assertIn('class="btn btn-cinza">Voltar</a>', template)
+        self.assertNotIn("bi-arrow-left", template)
+
 
 if __name__ == "__main__":
     unittest.main()
