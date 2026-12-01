@@ -1,5 +1,7 @@
-from datetime import datetime
+import calendar
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
+from zoneinfo import ZoneInfo
 
 from flask import flash, redirect, render_template, request, session, url_for
 
@@ -14,6 +16,7 @@ TURNOS = (
     "08:00 às 17:00",
     "17:00 às 00:00",
 )
+FUSO_BRASILIA = ZoneInfo("America/Sao_Paulo")
 
 
 def _decimal_br(valor):
@@ -28,7 +31,83 @@ def _decimal_br(valor):
         return None
 
 
+def _deslocar_mes(referencia, deslocamento):
+    indice = referencia.year * 12 + referencia.month - 1 + deslocamento
+    return date(indice // 12, indice % 12 + 1, 1)
+
+
+def _resolver_periodo(periodo, data_inicio="", data_fim=""):
+    hoje = datetime.now(FUSO_BRASILIA).date()
+    if periodo == "personalizado":
+        try:
+            inicio = date.fromisoformat(data_inicio)
+            fim = date.fromisoformat(data_fim)
+            if inicio > fim:
+                inicio, fim = fim, inicio
+            return inicio.isoformat(), fim.isoformat()
+        except (TypeError, ValueError):
+            periodo = "mes_atual"
+    deslocamento = {"mes_anterior": -1, "mes_atual": 0, "mes_proximo": 1}.get(periodo, 0)
+    inicio = _deslocar_mes(hoje, deslocamento)
+    fim = date(inicio.year, inicio.month, calendar.monthrange(inicio.year, inicio.month)[1])
+    return inicio.isoformat(), fim.isoformat()
+
+
 def register_pcpm_abastecimentos_routes(blueprint):
+    @blueprint.route("/pcpm/abastecimentos", methods=["GET"])
+    @login_required
+    @module_required("acesso_pcpm")
+    def listar_mapas_abastecimento():
+        filtros = {
+            "periodo": (request.args.get("periodo") or "mes_atual").strip(),
+            "status": (request.args.get("status") or "").strip(),
+            "responsavel": (request.args.get("responsavel") or "").strip(),
+        }
+        if filtros["periodo"] not in {"mes_atual", "mes_anterior", "mes_proximo", "personalizado"}:
+            filtros["periodo"] = "mes_atual"
+        filtros["data_inicio"], filtros["data_fim"] = _resolver_periodo(
+            filtros["periodo"],
+            (request.args.get("data_inicio") or "").strip(),
+            (request.args.get("data_fim") or "").strip(),
+        )
+        if filtros["status"] not in {"", "rascunho", "finalizado", "cancelado"}:
+            filtros["status"] = ""
+
+        where = ["m.data_abastecimento BETWEEN %s AND %s"]
+        params = [filtros["data_inicio"], filtros["data_fim"]]
+        if filtros["status"]:
+            where.append("m.status = %s")
+            params.append(filtros["status"])
+        if filtros["responsavel"]:
+            where.append("(u.nome LIKE %s OR u.matricula LIKE %s)")
+            busca = f"%{filtros['responsavel']}%"
+            params.extend([busca, busca])
+
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute(
+            f"""
+            SELECT m.id, m.data_abastecimento, m.turno, m.status, m.criado_em, m.atualizado_em,
+                   u.nome AS responsavel_nome, u.matricula AS responsavel_matricula,
+                   criador.nome AS criado_por_nome,
+                   COUNT(DISTINCT i.equipamento_id) AS total_equipamentos,
+                   COUNT(i.id) AS total_abastecimentos,
+                   COALESCE(SUM(i.litros), 0) AS total_litros
+              FROM pcpm_abastecimento_mapas m
+              JOIN usuarios u ON u.id = m.responsavel_id
+              LEFT JOIN usuarios criador ON criador.id = m.criado_por_id
+              LEFT JOIN pcpm_abastecimento_itens i ON i.mapa_id = m.id
+             WHERE {' AND '.join(where)}
+             GROUP BY m.id, m.data_abastecimento, m.turno, m.status, m.criado_em, m.atualizado_em,
+                      u.nome, u.matricula, criador.nome
+             ORDER BY m.data_abastecimento DESC, m.id DESC
+            """,
+            tuple(params),
+        )
+        mapas = cursor.fetchall()
+        conn.close()
+        return render_template("pcpm_abastecimentos.html", mapas=mapas, filtros=filtros)
+
     @blueprint.route("/pcpm/abastecimentos/novo", methods=["GET"])
     @login_required
     @module_required("acesso_pcpm")
@@ -78,7 +157,7 @@ def register_pcpm_abastecimentos_routes(blueprint):
             if not mapa:
                 conn.close()
                 flash("Rascunho não encontrado ou já finalizado.", "warning")
-                return redirect(url_for("main.novo_mapa_abastecimento"))
+                return redirect(url_for("main.listar_mapas_abastecimento"))
             cursor.execute(
                 """
                 SELECT equipamento_id, numero_abastecimento, horimetro, litros, observacao
@@ -213,4 +292,4 @@ def register_pcpm_abastecimentos_routes(blueprint):
         flash("Mapa salvo como rascunho." if status == "rascunho" else "Mapa de abastecimento salvo com sucesso.", "success")
         if status == "rascunho":
             return redirect(url_for("main.novo_mapa_abastecimento", mapa_id=mapa_id))
-        return redirect(url_for("main.novo_mapa_abastecimento"))
+        return redirect(url_for("main.listar_mapas_abastecimento"))

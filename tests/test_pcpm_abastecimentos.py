@@ -2,7 +2,9 @@ import unittest
 from decimal import Decimal
 from pathlib import Path
 
-from app.views.pcpm_abastecimentos import TURNOS, _decimal_br
+from datetime import date
+
+from app.views.pcpm_abastecimentos import TURNOS, _decimal_br, _resolver_periodo
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -52,6 +54,21 @@ class ControleDieselTest(unittest.TestCase):
         self.assertIn("minimumFractionDigits:1,maximumFractionDigits:1", template)
         self.assertIn('class="btn btn-cinza">Voltar</a>', template)
         self.assertNotIn("bi-arrow-left", template)
+
+    def test_listagem_e_entrada_do_menu(self):
+        view = (ROOT / "app/views/pcpm_abastecimentos.py").read_text(encoding="utf-8")
+        template = (ROOT / "app/templates/pcpm_abastecimentos.html").read_text(encoding="utf-8")
+        sidebar = (ROOT / "app/templates/components/sidebar.html").read_text(encoding="utf-8")
+        self.assertIn('@blueprint.route("/pcpm/abastecimentos", methods=["GET"])', view)
+        self.assertIn("Lançar novo mapa", template)
+        self.assertIn("Total de litros", template)
+        self.assertIn("main.listar_mapas_abastecimento", sidebar)
+        self.assertIn("Controle de diesel", sidebar)
+
+    def test_periodo_personalizado_inverte_datas(self):
+        inicio, fim = _resolver_periodo("personalizado", "2026-12-31", "2026-12-01")
+        self.assertEqual(inicio, date(2026, 12, 1).isoformat())
+        self.assertEqual(fim, date(2026, 12, 31).isoformat())
 
 
 if __name__ == "__main__":
