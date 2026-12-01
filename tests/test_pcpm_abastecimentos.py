@@ -104,6 +104,14 @@ class ControleDieselTest(unittest.TestCase):
         self.assertIn("Capacidade do tanque (L)", template)
         self.assertIn("DECIMAL(12,2) NULL", migration)
 
+    def test_mapa_bloqueia_litros_acima_da_capacidade(self):
+        view = (ROOT / "app/views/pcpm_abastecimentos.py").read_text(encoding="utf-8")
+        template = (ROOT / "app/templates/pcpm_abastecimento_novo.html").read_text(encoding="utf-8")
+        self.assertIn("litros > Decimal(str(capacidade))", view)
+        self.assertIn("não podem superar a capacidade do tanque", view)
+        self.assertIn("data-tank-capacity", template)
+        self.assertIn("Máximo:", template)
+
 
 if __name__ == "__main__":
     unittest.main()
