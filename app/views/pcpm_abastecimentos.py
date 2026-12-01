@@ -151,6 +151,7 @@ def register_pcpm_abastecimentos_routes(blueprint):
                    e.codigo_frota,
                    e.marca,
                    e.modelo,
+                   e.capacidade_tanque_litros,
                    te.nome AS tipo_nome,
                    te.tag AS tipo_tag,
                    (
@@ -275,14 +276,26 @@ def register_pcpm_abastecimentos_routes(blueprint):
             if equipamento_ids:
                 placeholders = ",".join(["%s"] * len(equipamento_ids))
                 cursor.execute(
-                    f"SELECT id, codigo_frota FROM pcpm_equipamentos WHERE ativo = 1 AND id IN ({placeholders})",
+                    f"""
+                    SELECT id, codigo_frota, capacidade_tanque_litros
+                      FROM pcpm_equipamentos
+                     WHERE ativo = 1 AND id IN ({placeholders})
+                    """,
                     equipamento_ids,
                 )
-                equipamentos_validos = {item["id"]: item["codigo_frota"] for item in cursor.fetchall()}
+                equipamentos_validos = {item["id"]: item for item in cursor.fetchall()}
                 if set(equipamentos_validos) != set(equipamento_ids):
                     raise ValueError("Um dos equipamentos selecionados não está ativo.")
 
             if status == "finalizado" and equipamento_ids:
+                for equipamento_id, numero, _horimetro, litros, _observacao in lancamentos:
+                    equipamento = equipamentos_validos[equipamento_id]
+                    capacidade = equipamento["capacidade_tanque_litros"]
+                    if capacidade is not None and litros > Decimal(str(capacidade)):
+                        raise ValueError(
+                            f"{equipamento['codigo_frota']}: os litros do {numero}º abastecimento "
+                            f"não podem superar a capacidade do tanque ({capacidade} L)."
+                        )
                 placeholders = ",".join(["%s"] * len(equipamento_ids))
                 params_historico = list(equipamento_ids)
                 exclusao_mapa = ""
@@ -314,7 +327,7 @@ def register_pcpm_abastecimentos_routes(blueprint):
                     for item in cursor.fetchall()
                 }
                 for equipamento_id, abastecimentos in abastecimentos_por_equipamento.items():
-                    codigo = equipamentos_validos[equipamento_id]
+                    codigo = equipamentos_validos[equipamento_id]["codigo_frota"]
                     primeiro = abastecimentos.get(1)
                     segundo = abastecimentos.get(2)
                     anterior = ultimo_horimetro.get(equipamento_id)
