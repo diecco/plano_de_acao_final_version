@@ -223,6 +223,7 @@ def register_pcpm_abastecimentos_routes(blueprint):
         ids = request.form.getlist("equipamento_id[]")
         lancamentos = []
         erros = []
+        abastecimentos_por_equipamento = {}
         for equipamento_id in ids:
             observacao = (request.form.get(f"observacao_{equipamento_id}") or "").strip()[:500] or None
             for numero in (1, 2):
@@ -233,14 +234,18 @@ def register_pcpm_abastecimentos_routes(blueprint):
                 tem_horimetro = bool((horimetro_raw or "").strip())
                 tem_litros = bool((litros_raw or "").strip())
                 if tem_horimetro != tem_litros:
-                    erros.append(f"Preencha horímetro e litros do {numero}º abastecimento juntos.")
+                    erros.append(
+                        f"Equipamento #{equipamento_id}: preencha horímetro e litros "
+                        f"do {numero}º abastecimento juntos."
+                    )
                     continue
                 if not tem_horimetro:
                     continue
                 if horimetro is None or horimetro < 0 or litros is None or litros <= 0:
-                    erros.append(f"Há valor inválido no {numero}º abastecimento.")
+                    erros.append(f"Equipamento #{equipamento_id}: há valor inválido no {numero}º abastecimento.")
                     continue
                 lancamentos.append((int(equipamento_id), numero, horimetro, litros, observacao))
+                abastecimentos_por_equipamento.setdefault(int(equipamento_id), {})[numero] = horimetro
 
         if erros:
             flash(erros[0], "warning")
@@ -256,15 +261,66 @@ def register_pcpm_abastecimentos_routes(blueprint):
             if not cursor.fetchone():
                 raise ValueError("Responsável pelo abastecimento inválido ou inativo.")
             equipamento_ids = sorted({item[0] for item in lancamentos})
+            equipamentos_validos = {}
             if equipamento_ids:
                 placeholders = ",".join(["%s"] * len(equipamento_ids))
                 cursor.execute(
-                    f"SELECT id FROM pcpm_equipamentos WHERE ativo = 1 AND id IN ({placeholders})",
+                    f"SELECT id, codigo_frota FROM pcpm_equipamentos WHERE ativo = 1 AND id IN ({placeholders})",
                     equipamento_ids,
                 )
-                validos = {item["id"] for item in cursor.fetchall()}
-                if validos != set(equipamento_ids):
+                equipamentos_validos = {item["id"]: item["codigo_frota"] for item in cursor.fetchall()}
+                if set(equipamentos_validos) != set(equipamento_ids):
                     raise ValueError("Um dos equipamentos selecionados não está ativo.")
+
+            if status == "finalizado" and equipamento_ids:
+                placeholders = ",".join(["%s"] * len(equipamento_ids))
+                params_historico = list(equipamento_ids)
+                exclusao_mapa = ""
+                if mapa_id:
+                    exclusao_mapa = "AND m.id <> %s"
+                    params_historico.append(mapa_id)
+                cursor.execute(
+                    f"""
+                    SELECT equipamento_id, horimetro
+                      FROM (
+                            SELECT i.equipamento_id, i.horimetro,
+                                   ROW_NUMBER() OVER (
+                                       PARTITION BY i.equipamento_id
+                                       ORDER BY m.data_abastecimento DESC,
+                                                i.numero_abastecimento DESC, i.id DESC
+                                   ) AS posicao
+                              FROM pcpm_abastecimento_itens i
+                              JOIN pcpm_abastecimento_mapas m ON m.id = i.mapa_id
+                             WHERE m.status = 'finalizado'
+                               AND i.equipamento_id IN ({placeholders})
+                               {exclusao_mapa}
+                           ) historico
+                     WHERE posicao = 1
+                    """,
+                    tuple(params_historico),
+                )
+                ultimo_horimetro = {
+                    item["equipamento_id"]: Decimal(str(item["horimetro"]))
+                    for item in cursor.fetchall()
+                }
+                for equipamento_id, abastecimentos in abastecimentos_por_equipamento.items():
+                    codigo = equipamentos_validos[equipamento_id]
+                    primeiro = abastecimentos.get(1)
+                    segundo = abastecimentos.get(2)
+                    anterior = ultimo_horimetro.get(equipamento_id)
+                    if segundo is not None and primeiro is None:
+                        raise ValueError(
+                            f"{codigo}: informe o 1º abastecimento antes de preencher o 2º abastecimento."
+                        )
+                    if primeiro is not None and anterior is not None and primeiro < anterior:
+                        raise ValueError(
+                            f"{codigo}: o horímetro do 1º abastecimento ({primeiro}) não pode ser menor "
+                            f"que o último registrado ({anterior})."
+                        )
+                    if segundo is not None and segundo <= primeiro:
+                        raise ValueError(
+                            f"{codigo}: o horímetro do 2º abastecimento deve ser maior que o do 1º abastecimento."
+                        )
 
             if mapa_id:
                 cursor.execute(

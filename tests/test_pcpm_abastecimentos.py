@@ -78,6 +78,14 @@ class ControleDieselTest(unittest.TestCase):
         self.assertEqual(inicio, date(2026, 12, 1).isoformat())
         self.assertEqual(fim, date(2026, 12, 31).isoformat())
 
+    def test_validacoes_de_horimetro_e_preenchimento_conjunto(self):
+        view = (ROOT / "app/views/pcpm_abastecimentos.py").read_text(encoding="utf-8")
+        self.assertIn("preencha horímetro e litros", view)
+        self.assertIn("ROW_NUMBER() OVER", view)
+        self.assertIn("primeiro < anterior", view)
+        self.assertIn("segundo <= primeiro", view)
+        self.assertIn("informe o 1º abastecimento antes de preencher o 2º", view)
+
 
 if __name__ == "__main__":
     unittest.main()
