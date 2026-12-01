@@ -1,0 +1,38 @@
+import unittest
+from decimal import Decimal
+from pathlib import Path
+
+from app.views.pcpm_abastecimentos import TURNOS, _decimal_br
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class ControleDieselTest(unittest.TestCase):
+    def test_turnos_definidos(self):
+        self.assertEqual(len(TURNOS), 5)
+        self.assertIn("08:00 às 20:00", TURNOS)
+        self.assertIn("17:00 às 00:00", TURNOS)
+
+    def test_decimal_aceita_formato_brasileiro_e_decimal(self):
+        self.assertEqual(_decimal_br("3.428,60"), Decimal("3428.60"))
+        self.assertEqual(_decimal_br("42,5"), Decimal("42.5"))
+        self.assertEqual(_decimal_br("42.5"), Decimal("42.5"))
+        self.assertIsNone(_decimal_br("invalido"))
+
+    def test_template_nao_preenche_data_automaticamente(self):
+        template = (ROOT / "app/templates/pcpm_abastecimento_novo.html").read_text(encoding="utf-8")
+        self.assertIn('name="data_abastecimento" required', template)
+        self.assertNotIn('value="{{ data_atual', template)
+        self.assertIn("1º abastecimento", template)
+        self.assertIn("2º abastecimento", template)
+
+    def test_migracao_cria_cabecalho_e_itens(self):
+        migration = (ROOT / "docs/criar_modulo_controle_diesel.sql").read_text(encoding="utf-8")
+        self.assertIn("pcpm_abastecimento_mapas", migration)
+        self.assertIn("pcpm_abastecimento_itens", migration)
+        self.assertIn("numero_abastecimento", migration)
+
+
+if __name__ == "__main__":
+    unittest.main()

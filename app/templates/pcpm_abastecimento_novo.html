@@ -1,0 +1,58 @@
+{% extends 'layout.html' %}
+{% block titulo %}Lançar mapa de abastecimento{% endblock %}
+
+{% block extra_css %}
+<style>
+.fuel-title{text-align:center;color:#f26722;font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-bottom:1.5rem}
+.fuel-card{border:0;border-radius:.75rem;box-shadow:0 2px 8px rgba(0,0,0,.08);margin-bottom:1.25rem}
+.fuel-card-title{color:#f26722;font-size:1rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid #dee2e6;padding-bottom:.65rem;margin-bottom:1rem}
+.autocomplete-results{position:absolute;z-index:1050;top:100%;left:0;right:0;max-height:260px;overflow-y:auto;background:#fff;border:1px solid #dee2e6;border-radius:.375rem;box-shadow:0 .5rem 1rem rgba(0,0,0,.12)}
+.autocomplete-results button{width:100%;border:0;border-bottom:1px solid #f1f1f1;background:#fff;padding:.65rem .85rem;text-align:left}
+.autocomplete-results button:hover,.autocomplete-results button:focus{background:#fff4eb;outline:0}
+.fuel-table{min-width:1050px}.fuel-table thead th{background:#f26722;color:#fff;text-align:center;vertical-align:middle;border-color:#fff;font-size:.86rem}.fuel-table tbody td{vertical-align:middle}.fuel-table .equipment-cell{min-width:250px}.fuel-table input{text-align:center;min-width:105px}
+.group-first{background:#e65c13!important}.group-second{background:#c94e0f!important}
+.fuel-footer{position:sticky;bottom:0;z-index:20;background:#fff;border-top:1px solid #dee2e6;box-shadow:0 -.25rem .75rem rgba(0,0,0,.08);padding:.85rem 1rem;margin:0 -1rem -1rem;display:flex;align-items:center;gap:1rem;flex-wrap:wrap}.fuel-summary{display:flex;justify-content:center;gap:2rem;flex:1;font-weight:600}.btn-orange{background:#f26722;border-color:#f26722;color:#fff}.btn-orange:hover{background:#d95716;border-color:#d95716;color:#fff}
+@media(max-width:767px){.fuel-summary{order:3;flex-basis:100%;justify-content:space-between;gap:.5rem}.fuel-footer-actions{margin-left:auto}}
+</style>
+{% endblock %}
+
+{% block conteudo %}
+<h1 class="fuel-title h3"><i class="bi bi-fuel-pump me-2"></i>Lançar mapa de abastecimento</h1>
+<form method="post" action="{{ url_for('main.salvar_mapa_abastecimento') }}" id="fuelForm" autocomplete="off">
+  <section class="card fuel-card"><div class="card-body">
+    <h2 class="fuel-card-title"><i class="bi bi-file-earmark-text me-2"></i>Dados do mapa</h2>
+    <div class="row g-3">
+      <div class="col-lg-4"><label class="form-label" for="data_abastecimento">Data do abastecimento *</label><input type="date" class="form-control" id="data_abastecimento" name="data_abastecimento" required></div>
+      <div class="col-lg-4 position-relative"><label class="form-label" for="responsavel_busca">Responsável pelo abastecimento *</label><input type="hidden" id="responsavel_id" name="responsavel_id"><input type="text" class="form-control" id="responsavel_busca" placeholder="Digite o nome ou a matrícula" required><div id="responsavel_resultados" class="autocomplete-results d-none"></div></div>
+      <div class="col-lg-4"><label class="form-label" for="turno">Turno *</label><select class="form-select" id="turno" name="turno" required><option value="">Selecione</option>{% for turno in turnos %}<option value="{{ turno }}">{{ turno }}</option>{% endfor %}</select></div>
+    </div>
+  </div></section>
+
+  <section class="card fuel-card"><div class="card-body">
+    <h2 class="fuel-card-title"><i class="bi bi-table me-2"></i>Lançamento do mapa</h2>
+    <div class="row g-3 align-items-end mb-3"><div class="col-lg-7"><label class="form-label" for="equipmentSearch">Equipamento</label><div class="input-group"><span class="input-group-text"><i class="bi bi-search"></i></span><input type="search" class="form-control" id="equipmentSearch" placeholder="Buscar por equipamento ou tipo"></div></div><div class="col-lg-5 text-lg-end text-muted"><span id="visibleCount">{{ equipamentos|length }}</span> equipamento(s) exibido(s)</div></div>
+    <div class="table-responsive"><table class="table table-bordered fuel-table" id="fuelTable">
+      <thead><tr><th rowspan="2">Equipamento</th><th rowspan="2">Tipo</th><th colspan="2" class="group-first">1º abastecimento</th><th colspan="2" class="group-second">2º abastecimento</th></tr><tr><th class="group-first">Horímetro</th><th class="group-first">Litros</th><th class="group-second">Horímetro</th><th class="group-second">Litros</th></tr></thead>
+      <tbody>{% for equipamento in equipamentos %}<tr data-search="{{ (equipamento.codigo_frota ~ ' ' ~ (equipamento.marca or '') ~ ' ' ~ (equipamento.modelo or '') ~ ' ' ~ equipamento.tipo_nome ~ ' ' ~ (equipamento.tipo_tag or ''))|lower }}"><td class="equipment-cell"><input type="hidden" name="equipamento_id[]" value="{{ equipamento.id }}"><strong>{{ equipamento.codigo_frota }}</strong>{% if equipamento.marca or equipamento.modelo %}<br><small class="text-muted">{{ equipamento.marca or '' }} {{ equipamento.modelo or '' }}</small>{% endif %}</td><td class="text-center">{{ equipamento.tipo_nome }}</td>{% for numero in [1,2] %}<td><input type="text" inputmode="decimal" class="form-control fuel-value horimeter" name="horimetro_{{ numero }}_{{ equipamento.id }}" aria-label="Horímetro do {{ numero }}º abastecimento de {{ equipamento.codigo_frota }}"></td><td><input type="text" inputmode="decimal" class="form-control fuel-value liters" name="litros_{{ numero }}_{{ equipamento.id }}" aria-label="Litros do {{ numero }}º abastecimento de {{ equipamento.codigo_frota }}"></td>{% endfor %}</tr>{% else %}<tr><td colspan="6" class="text-center text-muted py-4">Nenhum equipamento ativo encontrado.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div></section>
+  <div class="fuel-footer"><a href="javascript:history.back()" class="btn btn-secondary"><i class="bi bi-arrow-left me-1"></i>Voltar</a><div class="fuel-summary"><span><i class="bi bi-check-circle text-warning me-1"></i><strong id="equipmentTotal">0</strong> equipamentos lançados</span><span><i class="bi bi-fuel-pump text-warning me-1"></i>Total: <strong id="litersTotal">0,0</strong> litros</span></div><div class="fuel-footer-actions d-flex gap-2"><button type="submit" name="acao" value="rascunho" class="btn btn-outline-secondary">Salvar rascunho</button><button type="submit" name="acao" value="finalizar" class="btn btn-orange">Salvar mapa</button></div></div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const collaborators={{ colaboradores|tojson }};
+const normalize=value=>(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const search=document.getElementById('responsavel_busca'), responsibleId=document.getElementById('responsavel_id'), results=document.getElementById('responsavel_resultados');
+function closeResults(){results.classList.add('d-none');results.innerHTML=''}
+search.addEventListener('input',()=>{responsibleId.value='';results.innerHTML='';const term=normalize(search.value);if(term.length<2){closeResults();return}const found=collaborators.filter(item=>normalize(`${item.nome} ${item.matricula||''}`).includes(term)).slice(0,12);if(!found.length){results.innerHTML='<div class="p-3 text-muted">Nenhum colaborador ativo encontrado.</div>'}else found.forEach(item=>{const button=document.createElement('button');button.type='button';button.innerHTML=`<strong>${item.nome}</strong><br><small>${item.matricula||'Sem matrícula'}</small>`;button.onclick=()=>{search.value=`${item.nome}${item.matricula?' — '+item.matricula:''}`;responsibleId.value=item.id;closeResults()};results.appendChild(button)});results.classList.remove('d-none')});
+document.addEventListener('click',event=>{if(!event.target.closest('.position-relative'))closeResults()});
+document.getElementById('fuelForm').addEventListener('submit',event=>{if(!responsibleId.value){event.preventDefault();search.classList.add('is-invalid');search.focus()}});
+const rows=[...document.querySelectorAll('#fuelTable tbody tr[data-search]')];
+document.getElementById('equipmentSearch').addEventListener('input',event=>{const term=normalize(event.target.value);let count=0;rows.forEach(row=>{const show=normalize(row.dataset.search).includes(term);row.classList.toggle('d-none',!show);if(show)count++});document.getElementById('visibleCount').textContent=count});
+function parseDecimal(value){const normalized=(value||'').trim().replace(/\./g,'').replace(',','.');const number=Number(normalized);return Number.isFinite(number)?number:0}
+function updateSummary(){let equipment=0,liters=0;rows.forEach(row=>{const values=[...row.querySelectorAll('.fuel-value')];if(values.some(input=>input.value.trim()))equipment++;row.querySelectorAll('.liters').forEach(input=>liters+=parseDecimal(input.value))});document.getElementById('equipmentTotal').textContent=equipment;document.getElementById('litersTotal').textContent=liters.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:2})}
+document.querySelectorAll('.fuel-value').forEach(input=>input.addEventListener('input',updateSummary));
+</script>
+{% endblock %}

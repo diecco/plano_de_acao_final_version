@@ -1,0 +1,161 @@
+from datetime import datetime
+from decimal import Decimal, InvalidOperation
+
+from flask import flash, redirect, render_template, request, session, url_for
+
+from app.decorators import login_required, module_required
+from app.utils.db import get_db_connection
+
+
+TURNOS = (
+    "08:00 às 20:00",
+    "20:00 às 08:00",
+    "00:00 às 08:00",
+    "08:00 às 17:00",
+    "17:00 às 00:00",
+)
+
+
+def _decimal_br(valor):
+    texto = (valor or "").strip()
+    if not texto:
+        return None
+    try:
+        if "," in texto:
+            texto = texto.replace(".", "").replace(",", ".")
+        return Decimal(texto)
+    except InvalidOperation:
+        return None
+
+
+def register_pcpm_abastecimentos_routes(blueprint):
+    @blueprint.route("/pcpm/abastecimentos/novo", methods=["GET"])
+    @login_required
+    @module_required("acesso_pcpm")
+    def novo_mapa_abastecimento():
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute(
+            """
+            SELECT id, matricula, nome
+              FROM usuarios
+             WHERE ativo = 1
+             ORDER BY nome
+            """
+        )
+        colaboradores = cursor.fetchall()
+        cursor.execute(
+            """
+            SELECT e.id,
+                   e.codigo_frota,
+                   e.marca,
+                   e.modelo,
+                   te.nome AS tipo_nome,
+                   te.tag AS tipo_tag
+              FROM pcpm_equipamentos e
+              JOIN pcpm_tipos_equipamento te ON te.id = e.tipo_equipamento_id
+             WHERE e.ativo = 1
+               AND te.ativo = 1
+             ORDER BY e.codigo_frota, te.nome
+            """
+        )
+        equipamentos = cursor.fetchall()
+        conn.close()
+        return render_template(
+            "pcpm_abastecimento_novo.html",
+            colaboradores=colaboradores,
+            equipamentos=equipamentos,
+            turnos=TURNOS,
+        )
+
+    @blueprint.route("/pcpm/abastecimentos/salvar", methods=["POST"])
+    @login_required
+    @module_required("acesso_pcpm")
+    def salvar_mapa_abastecimento():
+        acao = (request.form.get("acao") or "finalizar").strip()
+        status = "rascunho" if acao == "rascunho" else "finalizado"
+        data_texto = (request.form.get("data_abastecimento") or "").strip()
+        responsavel_id = request.form.get("responsavel_id")
+        turno = (request.form.get("turno") or "").strip()
+
+        if not data_texto or not responsavel_id or turno not in TURNOS:
+            flash("Informe a data, selecione o responsável e escolha o turno.", "warning")
+            return redirect(url_for("main.novo_mapa_abastecimento"))
+        try:
+            data_abastecimento = datetime.strptime(data_texto, "%Y-%m-%d").date()
+        except ValueError:
+            flash("Data do abastecimento inválida.", "warning")
+            return redirect(url_for("main.novo_mapa_abastecimento"))
+
+        ids = request.form.getlist("equipamento_id[]")
+        lancamentos = []
+        erros = []
+        for equipamento_id in ids:
+            for numero in (1, 2):
+                horimetro_raw = request.form.get(f"horimetro_{numero}_{equipamento_id}")
+                litros_raw = request.form.get(f"litros_{numero}_{equipamento_id}")
+                horimetro = _decimal_br(horimetro_raw)
+                litros = _decimal_br(litros_raw)
+                tem_horimetro = bool((horimetro_raw or "").strip())
+                tem_litros = bool((litros_raw or "").strip())
+                if tem_horimetro != tem_litros:
+                    erros.append(f"Preencha horímetro e litros do {numero}º abastecimento juntos.")
+                    continue
+                if not tem_horimetro:
+                    continue
+                if horimetro is None or horimetro < 0 or litros is None or litros <= 0:
+                    erros.append(f"Há valor inválido no {numero}º abastecimento.")
+                    continue
+                lancamentos.append((int(equipamento_id), numero, horimetro, litros))
+
+        if erros:
+            flash(erros[0], "warning")
+            return redirect(url_for("main.novo_mapa_abastecimento"))
+        if status == "finalizado" and not lancamentos:
+            flash("Informe ao menos um abastecimento antes de salvar o mapa.", "warning")
+            return redirect(url_for("main.novo_mapa_abastecimento"))
+
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute("SELECT id FROM usuarios WHERE id = %s AND ativo = 1", (responsavel_id,))
+            if not cursor.fetchone():
+                raise ValueError("Responsável pelo abastecimento inválido ou inativo.")
+            equipamento_ids = sorted({item[0] for item in lancamentos})
+            if equipamento_ids:
+                placeholders = ",".join(["%s"] * len(equipamento_ids))
+                cursor.execute(
+                    f"SELECT id FROM pcpm_equipamentos WHERE ativo = 1 AND id IN ({placeholders})",
+                    equipamento_ids,
+                )
+                validos = {item["id"] for item in cursor.fetchall()}
+                if validos != set(equipamento_ids):
+                    raise ValueError("Um dos equipamentos selecionados não está ativo.")
+
+            cursor.execute(
+                """
+                INSERT INTO pcpm_abastecimento_mapas
+                    (data_abastecimento, responsavel_id, turno, status, criado_por_id)
+                VALUES (%s, %s, %s, %s, %s)
+                """,
+                (data_abastecimento, responsavel_id, turno, status, session.get("usuario_id")),
+            )
+            mapa_id = cursor.lastrowid
+            if lancamentos:
+                cursor.executemany(
+                    """
+                    INSERT INTO pcpm_abastecimento_itens
+                        (mapa_id, equipamento_id, numero_abastecimento, horimetro, litros)
+                    VALUES (%s, %s, %s, %s, %s)
+                    """,
+                    [(mapa_id, *item) for item in lancamentos],
+                )
+            conn.commit()
+        except Exception as exc:
+            conn.rollback()
+            conn.close()
+            flash(str(exc) if isinstance(exc, ValueError) else "Não foi possível salvar o mapa.", "danger")
+            return redirect(url_for("main.novo_mapa_abastecimento"))
+        conn.close()
+        flash("Mapa salvo como rascunho." if status == "rascunho" else "Mapa de abastecimento salvo com sucesso.", "success")
+        return redirect(url_for("main.novo_mapa_abastecimento"))
