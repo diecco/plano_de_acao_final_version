@@ -207,6 +207,7 @@ def register_api_bi_routes(blueprint):
                 "/api/bi/v1/recusas-tarefa",
                 "/api/bi/v1/auditorias-padrao",
                 "/api/bi/v1/ifs",
+                "/api/bi/v1/ifs-itens",
             ],
         })
 
@@ -451,4 +452,76 @@ def register_api_bi_routes(blueprint):
             base_from,
             "base.*", filtros, parametros,
             "base.data_inspecao DESC, base.origem_ifs, base.id DESC",
+        )
+
+    @blueprint.route("/api/bi/v1/ifs-itens")
+    @api_bi_required
+    def api_bi_ifs_itens():
+        filtros, parametros = _filtros_comuns(
+            "base.data_inspecao", "base.centro_custos_codigo",
+            "base.atualizado_em",
+        )
+        base_from = """FROM (
+            SELECT r.id resposta_id, i.id ifs_id,
+                   'IFS Tradimaq' origem_ifs, i.data_inspecao,
+                   i.hora_inspecao, i.local_inspecao,
+                   i.descricao_atividade_os,
+                   cc.codigo centro_custos_codigo,
+                   cc.descricao centro_custos_descricao,
+                   u.nome responsavel_nome,
+                   b.id bloco_id, b.nome bloco_nome, b.ordem bloco_ordem,
+                   it.id item_id, it.codigo item_codigo,
+                   it.descricao item_descricao, it.ordem item_ordem,
+                   it.potencial potencial_severidade,
+                   r.resultado resultado_codigo,
+                   CASE r.resultado
+                       WHEN 'S' THEN 'Conforme'
+                       WHEN 'N' THEN 'Não conforme'
+                       ELSE r.resultado
+                   END resultado,
+                   CASE WHEN r.resultado='S' THEN 1 ELSE 0 END conforme,
+                   CASE WHEN r.resultado='N' THEN 1 ELSE 0 END nao_conforme,
+                   d.desvio_observado,
+                   i.criado_em, i.atualizado_em
+            FROM ifs_respostas r
+            JOIN ifs_inspecoes i ON i.id=r.inspecao_id
+            JOIN ifs_itens it ON it.id=r.item_id
+            JOIN ifs_blocos b ON b.id=it.bloco_id
+            JOIN usuarios u ON u.id=i.profissional_sesmt_id
+            LEFT JOIN centros_custos cc ON cc.id=u.centro_custos_id
+            LEFT JOIN ifs_desvios d
+              ON d.inspecao_id=r.inspecao_id AND d.item_id=r.item_id
+            WHERE i.ativo=1
+            UNION ALL
+            SELECT r.id, c.id, 'IFS do Cliente', c.data_inspecao,
+                   c.hora_inspecao, c.local_inspecao,
+                   c.descricao_atividade_os,
+                   cc.codigo, cc.descricao, u.nome,
+                   b.id, b.nome, b.ordem,
+                   r.item_id, r.codigo_item, r.descricao_item, it.ordem,
+                   r.potencial, r.resultado,
+                   CASE r.resultado
+                       WHEN 'S' THEN 'Conforme'
+                       WHEN 'N' THEN 'Não conforme'
+                       ELSE r.resultado
+                   END,
+                   CASE WHEN r.resultado='S' THEN 1 ELSE 0 END,
+                   CASE WHEN r.resultado='N' THEN 1 ELSE 0 END,
+                   d.desvio_observado,
+                   c.criado_em, c.atualizado_em
+            FROM ifs_cliente_respostas r
+            JOIN ifs_cliente_inspecoes c ON c.id=r.inspecao_id
+            JOIN ifs_itens it ON it.id=r.item_id
+            JOIN ifs_blocos b ON b.id=it.bloco_id
+            JOIN usuarios u ON u.id=c.criado_por
+            LEFT JOIN centros_custos cc ON cc.id=c.centro_custos_id
+            LEFT JOIN ifs_cliente_desvios d
+              ON d.inspecao_id=r.inspecao_id AND d.item_id=r.item_id
+            WHERE c.ativo=1
+        ) base"""
+        return _executar_paginado(
+            base_from,
+            "base.*", filtros, parametros,
+            "base.data_inspecao DESC, base.origem_ifs, base.ifs_id DESC, "
+            "base.bloco_ordem, base.item_ordem, base.item_id",
         )

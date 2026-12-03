@@ -19,7 +19,7 @@ class ApiBiStructureTests(unittest.TestCase):
             "ocorrencias", "observacoes-comportamentais",
             "observacoes-comportamentais-itens",
             "recusas-tarefa",
-            "auditorias-padrao", "ifs",
+            "auditorias-padrao", "ifs", "ifs-itens",
         ):
             self.assertIn(f'/api/bi/v1/{recurso}', self.view)
         self.assertNotIn('methods=["POST"]', self.view)
@@ -122,6 +122,20 @@ class ApiBiStructureTests(unittest.TestCase):
         self.assertIn("FROM ifs_cliente_desvios GROUP BY inspecao_id", endpoint)
         self.assertIn('"base.*"', endpoint)
         self.assertIn("SET SESSION group_concat_max_len = 65535", self.view)
+
+    def test_ifs_itens_unifica_respostas_das_duas_origens(self):
+        inicio = self.view.index('@blueprint.route("/api/bi/v1/ifs-itens")')
+        endpoint = self.view[inicio:]
+        for campo in (
+            "ifs_id", "origem_ifs", "bloco_nome", "item_codigo",
+            "item_descricao", "potencial_severidade", "resultado_codigo",
+            "resultado", "nao_conforme", "desvio_observado",
+        ):
+            self.assertIn(campo, endpoint)
+        self.assertIn("FROM ifs_respostas r", endpoint)
+        self.assertIn("FROM ifs_cliente_respostas r", endpoint)
+        self.assertIn("UNION ALL", endpoint)
+        self.assertIn("base.*", endpoint)
 
     def test_documentacao_nao_inclui_segredo(self):
         self.assertIn("POWER_BI_API_KEY", self.docs)

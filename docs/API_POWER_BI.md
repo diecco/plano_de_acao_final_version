@@ -35,6 +35,13 @@ configuração recomendada para o modelo publicado.
 - `GET /api/bi/v1/recusas-tarefa`
 - `GET /api/bi/v1/auditorias-padrao`
 - `GET /api/bi/v1/ifs`
+- `GET /api/bi/v1/ifs-itens`
+
+O recurso `ifs-itens` retorna uma linha para cada requisito respondido nas IFS
+da Tradimaq e do cliente. A coluna `ifs_id`, combinada com `origem_ifs`, liga o
+item ao recurso `ifs`. Para analisar somente os desvios, filtre
+`nao_conforme = 1`. A resposta também inclui bloco, código e descrição do item,
+potencial de severidade, resultado e a descrição do desvio observado.
 
 O recurso `ifs` possui o campo `origem_ifs`, com os valores `IFS Tradimaq` e
 `IFS do Cliente`. Cada registro continua representando uma unica inspecao. As
