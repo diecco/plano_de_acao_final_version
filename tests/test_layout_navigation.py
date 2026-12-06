@@ -40,6 +40,13 @@ class LayoutNavigationTests(unittest.TestCase):
         self.assertNotIn("app-topbar", html)
         self.assertIn("main-content-login", html)
 
+    def test_layout_declara_icone_oficial_da_aplicacao(self):
+        html = self.render_layout("/login")
+
+        self.assertIn('rel="icon"', html)
+        self.assertIn('rel="apple-touch-icon"', html)
+        self.assertIn("/static/imagens/logo_trackplan_icone.png", html)
+
     def test_todos_os_endpoints_da_sidebar_existem(self):
         source = SIDEBAR_TEMPLATE.read_text(encoding="utf-8")
         referenced = set(re.findall(r"url_for\(['\"]([^'\"]+)", source))
