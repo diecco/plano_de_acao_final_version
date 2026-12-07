@@ -28,7 +28,7 @@
 <form method="POST" action="/lancar_recusa" id="formLancarRecusa">
 
     <!-- Linha 1: Data, Hora, Pessoa e Local -->
-    <div class="row mb-3">
+    <div class="row mb-2">
         <div class="col-md-3">
             <label for="data" class="form-label">Data da Recusa</label>
             <input type="date" name="data" id="data" class="form-control" required>
@@ -66,7 +66,7 @@
     </div>
 
     <!-- Linha 2: Classificação e Causa -->
-    <div class="row mb-3">
+    <div class="row mb-2">
         <div class="col-md-6">
             <label for="classificacao" class="form-label">Classificação</label>
             <select name="classificacao" id="classificacao" class="form-select" required>
@@ -89,9 +89,9 @@
     </div>
 
     <!-- Linha 3: Descrição -->
-    <div class="mb-4">
+    <div class="mb-2">
         <label for="descricao" class="form-label">Descrição da Recusa</label>
-        <textarea name="descricao" id="descricao" class="form-control" rows="4" required></textarea>
+        <textarea name="descricao" id="descricao" class="form-control" rows="2" required></textarea>
     </div>
 
     {{ matriz_recusa('nova_recusa') }}
