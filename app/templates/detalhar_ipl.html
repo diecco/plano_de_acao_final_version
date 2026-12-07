@@ -7,7 +7,7 @@
   <div class="col-md-3"><strong>Data</strong><div>{{ avaliacao.data_avaliacao.strftime('%d/%m/%Y') }}</div></div>
   <div class="col-md-3"><strong>Avaliador</strong><div>{{ avaliacao.avaliador }}</div></div>
   <div class="col-md-3"><strong>Situação</strong><div>{{ avaliacao.status|replace('_',' ')|title }}</div></div>
-  <div class="col-md-6"><strong>Participante Tradimaq</strong><div>{{ avaliacao.participante_tradimaq_nome or '—' }}{% if avaliacao.participante_tradimaq_matricula %} — {{ avaliacao.participante_tradimaq_matricula }}{% endif %}</div></div>
+  <div class="col-md-6"><strong>Participantes Tradimaq</strong><div>{% for participante in participantes_tradimaq %}{{ participante.nome }}{% if participante.matricula %} — {{ participante.matricula }}{% endif %}{% if not loop.last %}<br>{% endif %}{% else %}—{% endfor %}</div></div>
   <div class="col-md-6"><strong>Participantes do cliente</strong><div>{{ avaliacao.participantes_cliente or '—' }}</div></div>
 </div></div></div>
 <div class="row g-3 mb-4 text-center"><div class="col"><div class="card shadow-sm border-0"><div class="card-body"><small>Nota</small><div class="fs-3 fw-bold">{{ '%.2f'|format(avaliacao.percentual)|replace('.',',') }}%</div></div></div></div><div class="col"><div class="card shadow-sm border-0"><div class="card-body"><small>Pontos</small><div class="fs-3 fw-bold">{{ avaliacao.pontos_obtidos }}/{{ avaliacao.pontos_possiveis }}</div></div></div></div><div class="col"><div class="card shadow-sm border-0"><div class="card-body"><small>Abaixo da meta</small><div class="fs-3 fw-bold text-danger">{{ avaliacao.itens_abaixo_meta }}</div></div></div></div></div>

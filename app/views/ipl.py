@@ -141,16 +141,18 @@ def register_ipl_routes(blueprint):
                 raise ValueError("Informe corretamente o trimestre e o ano de referência.")
             if trimestre not in {1, 2, 3, 4} or not 2000 <= ano_referencia <= 2100:
                 raise ValueError("Informe corretamente o trimestre e o ano de referência.")
-            participante_tradimaq_id = request.form.get("participante_tradimaq_id")
-            if participante_tradimaq_id and not any(
-                str(usuario["id"]) == str(participante_tradimaq_id) for usuario in usuarios
-            ):
-                raise ValueError("Selecione um participante Tradimaq válido na lista.")
             try:
                 respostas = json.loads(request.form.get("respostas_json") or "[]")
                 tratativas = json.loads(request.form.get("tratativas_json") or "[]")
+                participantes_tradimaq = json.loads(
+                    request.form.get("participantes_tradimaq_json") or "[]"
+                )
             except json.JSONDecodeError:
-                raise ValueError("As respostas do IPL são inválidas.")
+                raise ValueError("Os dados enviados para o IPL são inválidos.")
+            participantes_tradimaq = list(dict.fromkeys(str(item) for item in participantes_tradimaq))
+            usuarios_validos = {str(usuario["id"]): usuario for usuario in usuarios}
+            if any(usuario_id not in usuarios_validos for usuario_id in participantes_tradimaq):
+                raise ValueError("Selecione participantes Tradimaq válidos na lista.")
             catalogo = {p["codigo"]: p for p in PRATICAS_IPL}
             limpas = []
             for resposta in respostas:
@@ -171,19 +173,24 @@ def register_ipl_routes(blueprint):
             cursor.execute("""
                 INSERT INTO ipl_avaliacoes
                 (centro_custos_id,data_avaliacao,ano,trimestre,avaliador,
-                 participante_tradimaq_id,participantes_cliente,referencia,observacoes,
+                 participantes_cliente,referencia,observacoes,
                  versao_catalogo,pontos_obtidos,pontos_possiveis,percentual,
                  itens_abaixo_meta,status,criado_por)
-                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'finalizado',%s)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'finalizado',%s)
             """, (
                 centro_custos_id, data_avaliacao, ano_referencia, trimestre,
-                request.form["avaliador"].strip(), participante_tradimaq_id or None,
+                request.form["avaliador"].strip(),
                 request.form.get("participantes_cliente") or None,
                 request.form.get("referencia") or None,
                 request.form.get("observacoes") or None, VERSAO_IPL, pontos,
                 possiveis, percentual, abaixo, session.get("usuario_id"),
             ))
             avaliacao_id = cursor.lastrowid
+            for usuario_id in participantes_tradimaq:
+                cursor.execute(
+                    "INSERT INTO ipl_participantes_tradimaq (avaliacao_id,usuario_id) VALUES (%s,%s)",
+                    (avaliacao_id, usuario_id),
+                )
             resposta_ids = {}
             for pratica, nivel, consideracoes in limpas:
                 valor = None if nivel == "nao_aplicavel" else PONTOS_IPL[nivel]
@@ -221,12 +228,8 @@ def register_ipl_routes(blueprint):
         try:
             escopo, params = _escopo()
             cursor.execute(f"""
-                SELECT i.*,u.nome criado_por_nome,
-                       p.nome participante_tradimaq_nome,
-                       p.matricula participante_tradimaq_matricula
-                FROM ipl_avaliacoes i
-                JOIN usuarios u ON u.id=i.criado_por
-                LEFT JOIN usuarios p ON p.id=i.participante_tradimaq_id
+                SELECT i.*,u.nome criado_por_nome
+                FROM ipl_avaliacoes i JOIN usuarios u ON u.id=i.criado_por
                 WHERE i.id=%s AND i.ativo=1 {escopo}
             """, tuple([id] + params))
             avaliacao = cursor.fetchone()
@@ -234,8 +237,15 @@ def register_ipl_routes(blueprint):
                 flash("IPL não encontrado no seu escopo.", "warning"); return redirect(url_for("main.listar_ipl"))
             cursor.execute("""SELECT r.*,COUNT(DISTINCT ra.acao_id) total_acoes FROM ipl_respostas r LEFT JOIN ipl_resposta_acoes ra ON ra.resposta_id=r.id WHERE r.avaliacao_id=%s GROUP BY r.id ORDER BY r.pratica_codigo""", (id,))
             respostas = cursor.fetchall()
+            cursor.execute("""
+                SELECT u.id,u.nome,u.matricula
+                FROM ipl_participantes_tradimaq p
+                JOIN usuarios u ON u.id=p.usuario_id
+                WHERE p.avaliacao_id=%s ORDER BY u.nome
+            """, (id,))
+            participantes_tradimaq = cursor.fetchall()
             cursor.execute("SELECT * FROM ipl_evidencias WHERE avaliacao_id=%s AND ativo=1 ORDER BY resposta_id,id", (id,)); evidencias = cursor.fetchall()
-            return render_template("detalhar_ipl.html", avaliacao=avaliacao, respostas=respostas, evidencias=evidencias)
+            return render_template("detalhar_ipl.html", avaliacao=avaliacao, respostas=respostas, evidencias=evidencias, participantes_tradimaq=participantes_tradimaq)
         finally:
             cursor.close(); conn.close()
 

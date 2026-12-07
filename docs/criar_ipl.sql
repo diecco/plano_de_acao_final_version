@@ -39,6 +39,15 @@ CREATE TABLE IF NOT EXISTS ipl_respostas (
   CONSTRAINT fk_ipl_resposta_avaliacao FOREIGN KEY (avaliacao_id) REFERENCES ipl_avaliacoes(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS ipl_participantes_tradimaq (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  avaliacao_id INT NOT NULL,
+  usuario_id INT NOT NULL,
+  UNIQUE KEY uk_ipl_participante (avaliacao_id,usuario_id),
+  CONSTRAINT fk_ipl_part_avaliacao FOREIGN KEY (avaliacao_id) REFERENCES ipl_avaliacoes(id) ON DELETE CASCADE,
+  CONSTRAINT fk_ipl_part_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS ipl_evidencias (
   id INT AUTO_INCREMENT PRIMARY KEY,
   avaliacao_id INT NOT NULL, resposta_id INT NULL,
