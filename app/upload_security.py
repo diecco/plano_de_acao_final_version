@@ -16,6 +16,7 @@ DIRETORIOS_PERSISTENTES = (
     "comunicados",
     "desvios",
     "ifs_cliente",
+    "ipl",
 )
 
 

@@ -14,7 +14,7 @@ from app.utils.ipl_catalogo import PONTOS_IPL, PRATICAS_IPL, VERSAO_IPL
 
 FUSO_BRASILIA = ZoneInfo("America/Sao_Paulo")
 ORIGEM_IPL = "IPL"
-EXTENSOES_EVIDENCIA = {"pdf", "png", "jpg", "jpeg"}
+EXTENSOES_EVIDENCIA = {"pdf", "png", "jpg", "jpeg", "xlsx"}
 MAX_EVIDENCIA = 15 * 1024 * 1024
 
 
@@ -141,23 +141,27 @@ def register_ipl_routes(blueprint):
                 raise ValueError("Informe corretamente o trimestre e o ano de referência.")
             if trimestre not in {1, 2, 3, 4} or not 2000 <= ano_referencia <= 2100:
                 raise ValueError("Informe corretamente o trimestre e o ano de referência.")
+            participante_tradimaq_id = request.form.get("participante_tradimaq_id")
+            if participante_tradimaq_id and not any(
+                str(usuario["id"]) == str(participante_tradimaq_id) for usuario in usuarios
+            ):
+                raise ValueError("Selecione um participante Tradimaq válido na lista.")
             try:
                 respostas = json.loads(request.form.get("respostas_json") or "[]")
                 tratativas = json.loads(request.form.get("tratativas_json") or "[]")
             except json.JSONDecodeError:
                 raise ValueError("As respostas do IPL são inválidas.")
             catalogo = {p["codigo"]: p for p in PRATICAS_IPL}
-            modo = request.form.get("modo", "finalizado")
             limpas = []
             for resposta in respostas:
                 codigo, nivel = str(resposta.get("codigo", "")), resposta.get("nivel")
                 if codigo not in catalogo or nivel not in {*PONTOS_IPL, "nao_aplicavel"}:
                     raise ValueError("Foi encontrada uma avaliação inválida.")
                 limpas.append((catalogo[codigo], nivel, (resposta.get("consideracoes") or "").strip()))
-            if modo == "finalizado" and len(limpas) != len(PRATICAS_IPL):
+            if len(limpas) != len(PRATICAS_IPL):
                 raise ValueError("Avalie todas as práticas ou marque-as como não aplicáveis.")
             aplicaveis = [x for x in limpas if x[1] != "nao_aplicavel"]
-            if modo == "finalizado" and not aplicaveis:
+            if not aplicaveis:
                 raise ValueError("O IPL precisa possuir ao menos uma prática aplicável.")
             pontos = sum(PONTOS_IPL[nivel] for _, nivel, _ in aplicaveis)
             possiveis = len(aplicaveis) * 5
@@ -166,9 +170,19 @@ def register_ipl_routes(blueprint):
             data_avaliacao = date.fromisoformat(request.form["data_avaliacao"])
             cursor.execute("""
                 INSERT INTO ipl_avaliacoes
-                (centro_custos_id,data_avaliacao,ano,trimestre,avaliador,participantes,referencia,observacoes,versao_catalogo,pontos_obtidos,pontos_possiveis,percentual,itens_abaixo_meta,status,criado_por)
-                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-            """, (centro_custos_id, data_avaliacao, ano_referencia, trimestre, request.form["avaliador"].strip(), request.form.get("participantes") or None, request.form.get("referencia") or None, request.form.get("observacoes") or None, VERSAO_IPL, pontos, possiveis, percentual, abaixo, modo, session.get("usuario_id")))
+                (centro_custos_id,data_avaliacao,ano,trimestre,avaliador,
+                 participante_tradimaq_id,participantes_cliente,referencia,observacoes,
+                 versao_catalogo,pontos_obtidos,pontos_possiveis,percentual,
+                 itens_abaixo_meta,status,criado_por)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'finalizado',%s)
+            """, (
+                centro_custos_id, data_avaliacao, ano_referencia, trimestre,
+                request.form["avaliador"].strip(), participante_tradimaq_id or None,
+                request.form.get("participantes_cliente") or None,
+                request.form.get("referencia") or None,
+                request.form.get("observacoes") or None, VERSAO_IPL, pontos,
+                possiveis, percentual, abaixo, session.get("usuario_id"),
+            ))
             avaliacao_id = cursor.lastrowid
             resposta_ids = {}
             for pratica, nivel, consideracoes in limpas:
@@ -178,10 +192,6 @@ def register_ipl_routes(blueprint):
             geral = request.files.get("evidencia_geral")
             if geral and geral.filename:
                 _salvar_evidencia(cursor, avaliacao_id, None, geral, "ipl_geral")
-            for codigo, resposta_id in resposta_ids.items():
-                arquivo = request.files.get("evidencia_" + codigo)
-                if arquivo and arquivo.filename:
-                    _salvar_evidencia(cursor, avaliacao_id, resposta_id, arquivo, "ipl_" + codigo)
             origem_id = _origem(cursor, centro_custos_id)
             for tratamento in tratativas:
                 codigo = str(tratamento.get("codigo", ""))
@@ -194,7 +204,7 @@ def register_ipl_routes(blueprint):
                     pratica = catalogo[codigo]
                     cursor.execute("INSERT INTO acoes (origem_id,centro_custos_id,descricao,responsavel_id,prazo,status,criado_por) VALUES (%s,%s,%s,%s,%s,'Não iniciada',%s)", (origem_id, centro_custos_id, f"IPL - {pratica['nome']}\n\n{descricao}", responsavel_id, prazo, session.get("usuario_id")))
                     cursor.execute("INSERT INTO ipl_resposta_acoes (resposta_id,acao_id) VALUES (%s,%s)", (resposta_ids[codigo], cursor.lastrowid))
-            cursor.execute("INSERT INTO ipl_historico (avaliacao_id,usuario_id,evento,descricao) VALUES (%s,%s,'criacao',%s)", (avaliacao_id, session.get("usuario_id"), "IPL salvo como " + modo + "."))
+            cursor.execute("INSERT INTO ipl_historico (avaliacao_id,usuario_id,evento,descricao) VALUES (%s,%s,'criacao','IPL registrado e finalizado.')", (avaliacao_id, session.get("usuario_id")))
             conn.commit(); flash("IPL registrado com sucesso.", "success")
             return redirect(url_for("main.detalhar_ipl", id=avaliacao_id))
         except (ValueError, UploadValidationError) as exc:
@@ -210,7 +220,15 @@ def register_ipl_routes(blueprint):
         conn = get_db_connection(); cursor = conn.cursor(dictionary=True)
         try:
             escopo, params = _escopo()
-            cursor.execute(f"SELECT i.*,u.nome criado_por_nome FROM ipl_avaliacoes i JOIN usuarios u ON u.id=i.criado_por WHERE i.id=%s AND i.ativo=1 {escopo}", tuple([id] + params))
+            cursor.execute(f"""
+                SELECT i.*,u.nome criado_por_nome,
+                       p.nome participante_tradimaq_nome,
+                       p.matricula participante_tradimaq_matricula
+                FROM ipl_avaliacoes i
+                JOIN usuarios u ON u.id=i.criado_por
+                LEFT JOIN usuarios p ON p.id=i.participante_tradimaq_id
+                WHERE i.id=%s AND i.ativo=1 {escopo}
+            """, tuple([id] + params))
             avaliacao = cursor.fetchone()
             if not avaliacao:
                 flash("IPL não encontrado no seu escopo.", "warning"); return redirect(url_for("main.listar_ipl"))

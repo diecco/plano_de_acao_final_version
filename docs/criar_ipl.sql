@@ -6,7 +6,8 @@ CREATE TABLE IF NOT EXISTS ipl_avaliacoes (
   ano SMALLINT NOT NULL,
   trimestre TINYINT NOT NULL,
   avaliador VARCHAR(255) NOT NULL,
-  participantes TEXT NULL,
+  participante_tradimaq_id INT NULL,
+  participantes_cliente TEXT NULL,
   referencia VARCHAR(120) NULL,
   observacoes TEXT NULL,
   versao_catalogo VARCHAR(30) NOT NULL DEFAULT 'IPL-2026',
@@ -22,6 +23,7 @@ CREATE TABLE IF NOT EXISTS ipl_avaliacoes (
   atualizado_em DATETIME NULL ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_ipl_periodo (ano,trimestre), INDEX idx_ipl_status (status),
   CONSTRAINT fk_ipl_cc FOREIGN KEY (centro_custos_id) REFERENCES centros_custos(id),
+  CONSTRAINT fk_ipl_participante FOREIGN KEY (participante_tradimaq_id) REFERENCES usuarios(id),
   CONSTRAINT fk_ipl_criador FOREIGN KEY (criado_por) REFERENCES usuarios(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
