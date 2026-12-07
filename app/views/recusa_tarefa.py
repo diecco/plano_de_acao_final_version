@@ -23,6 +23,53 @@ from app.decorators import (
 from app.utils.db import get_db_connection
 
 
+VALORES_MATRIZ = {"baixa": 1, "media": 2, "alta": 3}
+
+
+def _calcular_matriz_recusa(form):
+    severidade = (form.get("potencial") or "").strip().upper()
+    exposicao = (form.get("matriz_exposicao") or "").strip().lower()
+    controles = (form.get("matriz_controles") or "").strip().lower()
+    ocorrencia = (form.get("matriz_ocorrencia") or "").strip().lower()
+    justificativa = (form.get("justificativa_matriz") or "").strip()
+    if severidade not in {"A", "B", "C"}:
+        raise ValueError("Selecione a severidade da consequência.")
+    fatores = (exposicao, controles, ocorrencia)
+    if any(valor not in VALORES_MATRIZ for valor in fatores):
+        raise ValueError("Preencha os três critérios de probabilidade.")
+    media = sum(VALORES_MATRIZ[valor] for valor in fatores) / 3
+    probabilidade = "baixa" if media <= 1.5 else "media" if media <= 2.3 else "alta"
+    matriz_risco = {
+        "A": {"baixa": "medio", "media": "alto", "alta": "alto"},
+        "B": {"baixa": "baixo", "media": "medio", "alta": "alto"},
+        "C": {"baixa": "baixo", "media": "medio", "alta": "medio"},
+    }
+    return {
+        "potencial": severidade,
+        "matriz_exposicao": exposicao,
+        "matriz_controles": controles,
+        "matriz_ocorrencia": ocorrencia,
+        "probabilidade": probabilidade,
+        "nivel_risco": matriz_risco[severidade][probabilidade],
+        "justificativa_matriz": justificativa[:2000] or None,
+    }
+
+
+def _registrar_historico_matriz(cursor, recusa_id, matriz, usuario_id):
+    cursor.execute("""
+        INSERT INTO recusa_tarefa_matriz_historico (
+            recusa_id, potencial_severidade, matriz_exposicao,
+            matriz_controles, matriz_ocorrencia, probabilidade,
+            nivel_risco, justificativa, alterado_por
+        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+    """, (
+        recusa_id, matriz["potencial"], matriz["matriz_exposicao"],
+        matriz["matriz_controles"], matriz["matriz_ocorrencia"],
+        matriz["probabilidade"], matriz["nivel_risco"],
+        matriz["justificativa_matriz"], usuario_id,
+    ))
+
+
 def _buscar_recusa(cursor, registro_id):
     cursor.execute("""
         SELECT r.*, u.centro_custos_id AS centro_custos_registro_id
@@ -169,8 +216,14 @@ def register_recusa_tarefa_routes(blueprint):
             local = request.form.get("local")
             classificacao = request.form.get("classificacao")
             descricao = request.form.get("descricao")
-            potencial_severidade = request.form.get("potencial")
             id_causa = request.form.get("causa_id")
+
+            try:
+                matriz = _calcular_matriz_recusa(request.form)
+            except ValueError as exc:
+                flash(str(exc), "danger")
+                conn.close()
+                return redirect(url_for("main.lancar_recusa"))
 
             criado_por = usuario_logado_id
 
@@ -180,7 +233,6 @@ def register_recusa_tarefa_routes(blueprint):
                 id_usuario and
                 classificacao and
                 descricao and
-                potencial_severidade and
                 id_causa
             ):
                 flash("Preencha todos os campos obrigatórios.", "danger")
@@ -219,11 +271,13 @@ def register_recusa_tarefa_routes(blueprint):
                         local,
                         classificacao,
                         descricao,
-                        potencial_severidade,
+                        potencial_severidade, matriz_exposicao,
+                        matriz_controles, matriz_ocorrencia,
+                        probabilidade, nivel_risco, justificativa_matriz,
                         id_causa,
                         criado_por
                     )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """, (
                 data_recusa,
                 hora_recusa,
@@ -231,10 +285,15 @@ def register_recusa_tarefa_routes(blueprint):
                 local,
                 classificacao,
                 descricao,
-                potencial_severidade,
+                matriz["potencial"],
+                matriz["matriz_exposicao"], matriz["matriz_controles"],
+                matriz["matriz_ocorrencia"], matriz["probabilidade"],
+                matriz["nivel_risco"], matriz["justificativa_matriz"],
                 id_causa,
                 criado_por
             ))
+
+            _registrar_historico_matriz(cursor, cursor.lastrowid, matriz, criado_por)
 
             conn.commit()
 
@@ -309,8 +368,14 @@ def register_recusa_tarefa_routes(blueprint):
             local = request.form.get("local")
             classificacao = request.form.get("classificacao")
             descricao = request.form.get("descricao")
-            potencial_severidade = request.form.get("potencial")
             id_causa = request.form.get("causa_id")
+
+            try:
+                matriz = _calcular_matriz_recusa(request.form)
+            except ValueError as exc:
+                flash(str(exc), "danger")
+                conn.close()
+                return redirect(url_for("main.editar_recusa", id=id))
 
             if not (
                 data_recusa and
@@ -318,7 +383,6 @@ def register_recusa_tarefa_routes(blueprint):
                 id_usuario and
                 classificacao and
                 descricao and
-                potencial_severidade and
                 id_causa
             ):
                 flash("Preencha todos os campos obrigatórios.", "danger")
@@ -361,6 +425,12 @@ def register_recusa_tarefa_routes(blueprint):
                     classificacao = %s,
                     descricao = %s,
                     potencial_severidade = %s,
+                    matriz_exposicao = %s,
+                    matriz_controles = %s,
+                    matriz_ocorrencia = %s,
+                    probabilidade = %s,
+                    nivel_risco = %s,
+                    justificativa_matriz = %s,
                     id_causa = %s
                 WHERE id = %s
             """, (
@@ -370,10 +440,15 @@ def register_recusa_tarefa_routes(blueprint):
                 local,
                 classificacao,
                 descricao,
-                potencial_severidade,
+                matriz["potencial"],
+                matriz["matriz_exposicao"], matriz["matriz_controles"],
+                matriz["matriz_ocorrencia"], matriz["probabilidade"],
+                matriz["nivel_risco"], matriz["justificativa_matriz"],
                 id_causa,
                 id
             ))
+
+            _registrar_historico_matriz(cursor, id, matriz, session.get("usuario_id"))
 
             conn.commit()
 

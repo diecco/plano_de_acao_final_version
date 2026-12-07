@@ -72,6 +72,16 @@
                   readonly>{{ registro.descricao or '' }}</textarea>
     </div>
 
+    <div class="classification-summary mb-4">
+        <div><strong>Severidade</strong><span>{{ registro.potencial or '-' }}</span></div>
+        <div><strong>Exposição</strong><span>{{ registro.matriz_exposicao|capitalize if registro.matriz_exposicao else 'Classificação legada' }}</span></div>
+        <div><strong>Controles</strong><span>{{ registro.matriz_controles|capitalize if registro.matriz_controles else '-' }}</span></div>
+        <div><strong>Ocorrência</strong><span>{{ registro.matriz_ocorrencia|capitalize if registro.matriz_ocorrencia else '-' }}</span></div>
+        <div><strong>Probabilidade</strong><span>{{ registro.probabilidade|capitalize if registro.probabilidade else '-' }}</span></div>
+        <div><strong>Nível de risco</strong><span>{{ registro.nivel_risco|capitalize if registro.nivel_risco else '-' }}</span></div>
+        {% if registro.justificativa_matriz %}<div class="summary-wide"><strong>Justificativa</strong><span>{{ registro.justificativa_matriz }}</span></div>{% endif %}
+    </div>
+
     <div class="record-metadata mb-4">
         <span><strong>Registro:</strong> #{{ registro.id }}</span>
         <span><strong>Registrado por:</strong> {{ registro.registrado_por or 'Não informado' }}</span>
@@ -85,6 +95,6 @@
 </div>
 
 <style>
-.read-only-badge{display:inline-flex;align-items:center;padding:.35rem .65rem;border-radius:999px;background:#f1f3f5;color:#495057;font-size:.8rem}.form-control[readonly]{background-color:#f8f9fa;color:#212529;opacity:1;cursor:default}.record-metadata{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;padding:.75rem 1rem;border-left:3px solid #ea6a23;background:#f8f9fa;color:#6c757d;font-size:.85rem}.record-metadata strong{color:#495057}
+.read-only-badge{display:inline-flex;align-items:center;padding:.35rem .65rem;border-radius:999px;background:#f1f3f5;color:#495057;font-size:.8rem}.form-control[readonly]{background-color:#f8f9fa;color:#212529;opacity:1;cursor:default}.record-metadata{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;padding:.75rem 1rem;border-left:3px solid #ea6a23;background:#f8f9fa;color:#6c757d;font-size:.85rem}.record-metadata strong{color:#495057}.classification-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;border:1px solid #dee2e6;background:#dee2e6}.classification-summary>div{display:flex;flex-direction:column;padding:.7rem;background:#fff}.classification-summary strong{font-size:.78rem;color:#ea6a23}.classification-summary .summary-wide{grid-column:1/-1}@media(max-width:767.98px){.classification-summary{grid-template-columns:1fr}}
 </style>
 {% endblock %}

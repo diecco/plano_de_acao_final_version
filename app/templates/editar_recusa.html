@@ -3,6 +3,8 @@
 {% block titulo %}Editar Recusa à Tarefa{% endblock %}
 
 {% block conteudo %}
+{% from '_matriz_recusa.html' import matriz_recusa %}
+<link rel="stylesheet" href="{{ url_for('static', filename='recusa-matriz.css') }}">
 
 <div class="page-header">
     <h2 class="page-title">
@@ -79,7 +81,7 @@
     </div>
 
     <div class="row mb-3">
-        <div class="col-md-4">
+        <div class="col-md-6">
             <label for="classificacao" class="form-label">Classificação</label>
             <select name="classificacao" id="classificacao" class="form-select" required>
                 <option value="CONDIÇÃO ABAIXO DO PADRÃO" {% if recusa.classificacao == "CONDIÇÃO ABAIXO DO PADRÃO" %}selected{% endif %}>
@@ -94,16 +96,7 @@
             </select>
         </div>
 
-        <div class="col-md-4">
-            <label for="potencial" class="form-label">Potencial de Severidade</label>
-            <select name="potencial" id="potencial" class="form-select" required>
-                <option value="A" {% if recusa.potencial == "A" %}selected{% endif %}>A</option>
-                <option value="B" {% if recusa.potencial == "B" %}selected{% endif %}>B</option>
-                <option value="C" {% if recusa.potencial == "C" %}selected{% endif %}>C</option>
-            </select>
-        </div>
-
-        <div class="col-md-4">
+        <div class="col-md-6">
             <label for="causa_id" class="form-label">Causa</label>
             <select name="causa_id" id="causa_id" class="form-select" required>
                 {% for c in causas %}
@@ -123,6 +116,8 @@
                   rows="4"
                   required>{{ recusa.descricao }}</textarea>
     </div>
+
+    {{ matriz_recusa('editar_recusa', recusa) }}
 
     <div class="d-flex justify-content-between mt-3">
         <a href="{{ url_for('main.listar_recusa') }}" class="btn btn-cinza">Voltar</a>
@@ -249,5 +244,6 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 });
 </script>
+<script src="{{ url_for('static', filename='recusa-matriz.js') }}"></script>
 
 {% endblock %}

@@ -246,6 +246,33 @@ def register_api_bi_routes(blueprint):
             filtros, parametros, "r.data_observacao DESC, r.id DESC",
         )
 
+    @blueprint.route("/api/bi/v1/recusas-tarefa")
+    @api_bi_required
+    def api_bi_recusas_tarefa():
+        filtros, parametros = _filtros_comuns(
+            "r.data_recusa", "cc.codigo"
+        )
+        return _executar_paginado(
+            """FROM recusa_tarefa r
+               JOIN usuarios u ON u.id=r.id_usuario
+               JOIN causas_recusa c ON c.id=r.id_causa
+               LEFT JOIN centros_custos cc ON cc.id=u.centro_custos_id
+               LEFT JOIN usuarios criador ON criador.id=r.criado_por""",
+            """r.id, r.data_recusa, r.hora_recusa,
+               u.id usuario_id, u.nome usuario_nome,
+               u.matricula usuario_matricula,
+               cc.id centro_custos_id, cc.codigo centro_custos_codigo,
+               cc.descricao centro_custos_descricao,
+               r.local, r.classificacao, r.descricao,
+               r.potencial_severidade, r.matriz_exposicao,
+               r.matriz_controles, r.matriz_ocorrencia,
+               r.probabilidade, r.nivel_risco, r.justificativa_matriz,
+               c.id causa_id, c.descricao causa_nome,
+               r.criado_por, criador.nome criado_por_nome""",
+            filtros, parametros,
+            "r.data_recusa DESC, r.hora_recusa DESC, r.id DESC",
+        )
+
     @blueprint.route("/api/bi/v1/auditorias-padrao")
     @api_bi_required
     def api_bi_auditorias():
