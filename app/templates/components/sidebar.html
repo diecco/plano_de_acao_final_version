@@ -203,7 +203,12 @@
                 'main.editar_ifs_cliente',
                 'main.gerar_pdf_ifs_cliente',
                 'main.excluir_ifs_cliente',
-                'main.encerrar_ifs_cliente'
+                'main.encerrar_ifs_cliente',
+                'main.listar_ipl',
+                'main.novo_ipl',
+                'main.detalhar_ipl',
+                'main.evidencia_ipl',
+                'main.excluir_ipl'
             ] %}
             <section class="sidebar-module"
                      data-search-label="gestão ssma buffer desvios criar agendamento relatório aderência análise crítica ifs cliente">
@@ -248,6 +253,10 @@
                             <a href="{{ url_for('main.listar_ifs_cliente') }}"
                                class="sidebar-link {% if request.endpoint in ['main.listar_ifs_cliente', 'main.nova_ifs_cliente', 'main.detalhar_ifs_cliente', 'main.editar_ifs_cliente', 'main.gerar_pdf_ifs_cliente', 'main.excluir_ifs_cliente', 'main.encerrar_ifs_cliente'] %}active{% endif %}">
                                 <i class="bi bi-building-check"></i><span>IFS do Cliente</span>
+                            </a>
+                            <a href="{{ url_for('main.listar_ipl') }}"
+                               class="sidebar-link {% if request.endpoint in ['main.listar_ipl', 'main.novo_ipl', 'main.detalhar_ipl', 'main.evidencia_ipl', 'main.excluir_ipl'] %}active{% endif %}">
+                                <i class="bi bi-bar-chart-steps"></i><span>IPL</span>
                             </a>
                         {% endif %}
                         {% for checklist in checklists_sidebar_gestao %}
