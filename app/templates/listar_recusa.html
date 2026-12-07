@@ -3,6 +3,8 @@
 {% block titulo %}Recusas à Tarefa{% endblock %}
 
 {% block conteudo %}
+{% from '_matriz_recusa.html' import matriz_recusa %}
+<link rel="stylesheet" href="{{ url_for('static', filename='recusa-matriz.css') }}">
 
 <div class="page-header">
     <h2 class="page-title">
@@ -307,7 +309,10 @@
                             {{ recusa.classificacao or '-' }}
                         </td>
 
-                        <td class="text-center">{{ recusa.potencial_severidade or '-' }}</td>
+                        <td class="text-center">
+                            {% if recusa.potencial_severidade %}<span class="badge {% if recusa.potencial_severidade == 'A' %}bg-danger{% elif recusa.potencial_severidade == 'B' %}bg-warning text-dark{% else %}bg-success{% endif %}">{{ recusa.potencial_severidade }}</span>{% else %}-{% endif %}
+                            {% if recusa.nivel_risco %}<small class="d-block text-muted mt-1">Risco {{ recusa.nivel_risco|capitalize }}</small>{% else %}<small class="d-block text-muted mt-1">Legado</small>{% endif %}
+                        </td>
 
                         <td class="td-truncate" title="{{ recusa.descricao }}">
                             {{ recusa.descricao or '-' }}
@@ -328,6 +333,10 @@
                                             data-local="{{ recusa.local|default('', true)|e }}"
                                             data-classificacao="{{ recusa.classificacao|default('', true)|e }}"
                                             data-potencial="{{ recusa.potencial_severidade|default('', true)|e }}"
+                                            data-matriz-exposicao="{{ recusa.matriz_exposicao|default('', true)|e }}"
+                                            data-matriz-controles="{{ recusa.matriz_controles|default('', true)|e }}"
+                                            data-matriz-ocorrencia="{{ recusa.matriz_ocorrencia|default('', true)|e }}"
+                                            data-justificativa-matriz="{{ recusa.justificativa_matriz|default('', true)|e }}"
                                             data-causa="{{ recusa.id_causa }}"
                                             data-descricao="{{ recusa.descricao|default('', true)|e }}">
                                         <i class="bi bi-pencil-square"></i>
@@ -503,21 +512,12 @@
 
                     <div class="row g-3 mb-3">
 
-                        <div class="col-md-6">
+                        <div class="col-md-12">
                             <label for="modal_classificacao" class="form-label">Classificação</label>
                             <select name="classificacao" id="modal_classificacao" class="form-select" required>
                                 <option value="CONDIÇÃO ABAIXO DO PADRÃO">CONDIÇÃO ABAIXO DO PADRÃO</option>
                                 <option value="ATO ABAIXO DO PADRÃO">ATO ABAIXO DO PADRÃO</option>
                                 <option value="PROCEDIMENTO ABAIXO DO PADRÃO">PROCEDIMENTO ABAIXO DO PADRÃO</option>
-                            </select>
-                        </div>
-
-                        <div class="col-md-6">
-                            <label for="modal_potencial" class="form-label">Potencial</label>
-                            <select name="potencial" id="modal_potencial" class="form-select" required>
-                                <option value="A">A</option>
-                                <option value="B">B</option>
-                                <option value="C">C</option>
                             </select>
                         </div>
 
@@ -527,6 +527,8 @@
                         <label for="modal_descricao" class="form-label">Descrição</label>
                         <textarea name="descricao" id="modal_descricao" class="form-control" rows="4" required></textarea>
                     </div>
+
+                    {{ matriz_recusa('modal_recusa') }}
 
                 </div>
 
@@ -573,13 +575,20 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('modal_local').value = button.getAttribute('data-local') || '';
             document.getElementById('modal_usuario').value = button.getAttribute('data-usuario') || '';
             document.getElementById('modal_classificacao').value = (button.getAttribute('data-classificacao') || '').toUpperCase();
-            document.getElementById('modal_potencial').value = button.getAttribute('data-potencial') || '';
             document.getElementById('modal_causa').value = button.getAttribute('data-causa') || '';
             document.getElementById('modal_descricao').value = button.getAttribute('data-descricao') || '';
+            preencherMatrizRecusa(form.querySelector('[data-matriz-recusa]'), {
+                potencial: button.getAttribute('data-potencial') || '',
+                matriz_exposicao: button.getAttribute('data-matriz-exposicao') || '',
+                matriz_controles: button.getAttribute('data-matriz-controles') || '',
+                matriz_ocorrencia: button.getAttribute('data-matriz-ocorrencia') || '',
+                justificativa_matriz: button.getAttribute('data-justificativa-matriz') || ''
+            });
 
         });
     }
 });
 </script>
+<script src="{{ url_for('static', filename='recusa-matriz.js') }}"></script>
 
 {% endblock %}

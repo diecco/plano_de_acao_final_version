@@ -434,6 +434,9 @@ def register_perfil_seguranca_routes(blueprint):
                 SELECT r.id, r.data_recusa AS data, r.hora_recusa AS hora,
                        u.nome AS colaborador, r.local, r.classificacao,
                        r.potencial_severidade AS potencial,
+                       r.matriz_exposicao, r.matriz_controles,
+                       r.matriz_ocorrencia, r.probabilidade,
+                       r.nivel_risco, r.justificativa_matriz,
                        c.descricao AS causa, r.descricao,
                        criador.nome AS registrado_por
                   FROM recusa_tarefa r
