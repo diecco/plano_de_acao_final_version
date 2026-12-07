@@ -32,6 +32,9 @@ class IplTests(unittest.TestCase):
         self.assertNotIn("Salvar rascunho", novo)
         self.assertNotIn("Finalizar IPL", novo)
         self.assertIn('>Salvar</button>', novo)
+        self.assertIn(".ipl-pratica-abaixo{border-left:4px solid #ea6a23}", novo)
+        self.assertIn('>Ação</label>', novo)
+        self.assertNotIn("col-md-1 d-flex align-items-end justify-content-end", novo)
 
     def test_competencia_nao_e_inferida_da_data(self):
         view = (ROOT / "app" / "views" / "ipl.py").read_text(encoding="utf-8")
