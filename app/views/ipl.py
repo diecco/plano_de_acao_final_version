@@ -135,6 +135,13 @@ def register_ipl_routes(blueprint):
             if not centro_custos_id or not request.form.get("data_avaliacao") or not request.form.get("avaliador", "").strip():
                 raise ValueError("Informe data e avaliador do IPL.")
             try:
+                trimestre = int(request.form.get("trimestre") or 0)
+                ano_referencia = int(request.form.get("ano_referencia") or 0)
+            except (TypeError, ValueError):
+                raise ValueError("Informe corretamente o trimestre e o ano de referência.")
+            if trimestre not in {1, 2, 3, 4} or not 2000 <= ano_referencia <= 2100:
+                raise ValueError("Informe corretamente o trimestre e o ano de referência.")
+            try:
                 respostas = json.loads(request.form.get("respostas_json") or "[]")
                 tratativas = json.loads(request.form.get("tratativas_json") or "[]")
             except json.JSONDecodeError:
@@ -157,12 +164,11 @@ def register_ipl_routes(blueprint):
             percentual = round(pontos / possiveis * 100, 2) if possiveis else 0
             abaixo = sum(1 for _, nivel, _ in aplicaveis if PONTOS_IPL[nivel] / 5 * 100 < 85)
             data_avaliacao = date.fromisoformat(request.form["data_avaliacao"])
-            trimestre = (data_avaliacao.month - 1) // 3 + 1
             cursor.execute("""
                 INSERT INTO ipl_avaliacoes
                 (centro_custos_id,data_avaliacao,ano,trimestre,avaliador,participantes,referencia,observacoes,versao_catalogo,pontos_obtidos,pontos_possiveis,percentual,itens_abaixo_meta,status,criado_por)
                 VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-            """, (centro_custos_id, data_avaliacao, data_avaliacao.year, trimestre, request.form["avaliador"].strip(), request.form.get("participantes") or None, request.form.get("referencia") or None, request.form.get("observacoes") or None, VERSAO_IPL, pontos, possiveis, percentual, abaixo, modo, session.get("usuario_id")))
+            """, (centro_custos_id, data_avaliacao, ano_referencia, trimestre, request.form["avaliador"].strip(), request.form.get("participantes") or None, request.form.get("referencia") or None, request.form.get("observacoes") or None, VERSAO_IPL, pontos, possiveis, percentual, abaixo, modo, session.get("usuario_id")))
             avaliacao_id = cursor.lastrowid
             resposta_ids = {}
             for pratica, nivel, consideracoes in limpas:

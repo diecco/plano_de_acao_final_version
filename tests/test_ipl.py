@@ -23,6 +23,14 @@ class IplTests(unittest.TestCase):
             self.assertIn(texto, listar)
         self.assertIn("Evidência da prática", novo)
         self.assertIn("Incluir ação (opcional)", novo)
+        self.assertIn('name="trimestre"', novo)
+        self.assertIn('name="ano_referencia"', novo)
+
+    def test_competencia_nao_e_inferida_da_data(self):
+        view = (ROOT / "app" / "views" / "ipl.py").read_text(encoding="utf-8")
+        self.assertIn('request.form.get("trimestre")', view)
+        self.assertIn('request.form.get("ano_referencia")', view)
+        self.assertNotIn('(data_avaliacao.month - 1) // 3 + 1', view)
 
     def test_migracao(self):
         sql = (ROOT / "docs" / "criar_ipl.sql").read_text(encoding="utf-8")
