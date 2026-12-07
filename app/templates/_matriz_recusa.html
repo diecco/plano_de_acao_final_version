@@ -1,30 +1,32 @@
 {% macro matriz_recusa(prefix, valores={}) %}
-<section class="recusa-matriz mt-3" data-matriz-recusa>
-  <div class="recusa-matriz-titulo"><i class="bi bi-grid-3x3-gap me-2"></i>Classificação do potencial de severidade</div>
-  <p class="text-muted small mb-3">Considere a consequência máxima razoavelmente plausível. A severidade e a probabilidade determinam o nível de risco.</p>
-  <div class="row g-3">
+<section class="recusa-matriz mt-2" data-matriz-recusa>
+  <div class="recusa-matriz-cabecalho">
+    <div class="recusa-matriz-titulo"><i class="bi bi-grid-3x3-gap me-1"></i>Classificação do potencial de severidade</div>
+    <span class="recusa-matriz-ajuda">Considere a consequência máxima razoavelmente plausível.</span>
+  </div>
+  <div class="row g-2">
     <div class="col-lg-6">
-      <h6 class="fw-bold">1. Severidade da consequência</h6>
+      <h6 class="fw-bold mb-1">1. Severidade da consequência</h6>
       {% for valor, titulo, texto in [
         ('A','A — Crítica','Fatalidade, incapacidade permanente, múltiplas vítimas ou perda catastrófica'),
         ('B','B — Moderada','Lesão com afastamento, fratura, internação ou dano material significativo'),
         ('C','C — Leve','Primeiros socorros, sem afastamento ou dano material leve')
       ] %}
-      <label class="severity-card d-flex gap-2 align-items-start mb-2">
+      <label class="severity-card d-flex gap-2 align-items-start mb-1">
         <input class="form-check-input mt-1 matriz-recusa-input" type="radio" name="potencial" value="{{ valor }}" {% if valores.get('potencial_severidade') == valor %}checked{% endif %} required>
         <span><strong>{{ titulo }}</strong><br><span class="text-muted small">{{ texto }}</span></span>
       </label>
       {% endfor %}
     </div>
     <div class="col-lg-6">
-      <h6 class="fw-bold">2. Probabilidade</h6>
+      <h6 class="fw-bold mb-1">2. Probabilidade</h6>
       {% for nome, titulo, opcoes in [
         ('matriz_exposicao','Frequência de exposição',[('baixa','Rara'),('media','Ocasional'),('alta','Frequente')]),
         ('matriz_controles','Efetividade dos controles',[('baixa','Adequados'),('media','Parciais'),('alta','Ausentes')]),
         ('matriz_ocorrencia','Possibilidade de ocorrência',[('baixa','Improvável'),('media','Possível'),('alta','Provável')])
       ] %}
-      <div class="mb-3">
-        <label class="form-label fw-semibold small">{{ titulo }}</label>
+      <div class="criterio-probabilidade mb-2">
+        <label class="form-label fw-semibold small mb-1">{{ titulo }}</label>
         <div class="btn-group segmented w-100" role="group">
           {% for valor, rotulo in opcoes %}
           <input type="radio" class="btn-check matriz-recusa-input" name="{{ nome }}" id="{{ prefix }}_{{ nome }}_{{ valor }}" value="{{ valor }}" {% if valores.get(nome) == valor %}checked{% endif %} required>
@@ -36,17 +38,17 @@
       <div class="p-2 bg-light rounded"><strong>Probabilidade: </strong><span class="badge bg-secondary matriz-probabilidade">Aguardando</span></div>
     </div>
   </div>
-  <div class="matriz-resultado mt-3">
+  <div class="matriz-resultado mt-2">
     <div><strong>Resultado:</strong> <span class="badge bg-secondary matriz-risco">Aguardando</span><small class="d-block text-muted matriz-formula">Preencha a matriz.</small></div>
     <table class="table table-sm table-bordered text-center mb-0">
       <thead><tr><th></th><th>Baixa</th><th>Média</th><th>Alta</th></tr></thead>
       <tbody>{% for s, resultados in [('A',['Médio','Alto','Alto']),('B',['Baixo','Médio','Alto']),('C',['Baixo','Médio','Médio'])] %}<tr><th>{{ s }}</th>{% for resultado in resultados %}<td data-matriz-cell="{{ s }}-{{ ['baixa','media','alta'][loop.index0] }}">{{ resultado }}</td>{% endfor %}</tr>{% endfor %}</tbody>
     </table>
   </div>
-  <div class="alert alert-secondary py-2 mt-3 mb-0 matriz-legado d-none">Classificação anterior à matriz. Preencha os critérios para concluir a edição.</div>
-  <div class="mt-3">
-    <label class="form-label fw-semibold">Justificativa <span class="text-muted fw-normal">(opcional)</span></label>
-    <textarea class="form-control" name="justificativa_matriz" rows="2" maxlength="2000">{{ valores.get('justificativa_matriz') or '' }}</textarea>
+  <div class="alert alert-secondary py-1 px-2 mt-2 mb-0 matriz-legado d-none">Classificação anterior à matriz. Preencha os critérios para concluir a edição.</div>
+  <div class="justificativa-matriz mt-2">
+    <label class="form-label fw-semibold small mb-1">Justificativa <span class="text-muted fw-normal">(opcional)</span></label>
+    <textarea class="form-control form-control-sm" name="justificativa_matriz" rows="1" maxlength="2000">{{ valores.get('justificativa_matriz') or '' }}</textarea>
   </div>
 </section>
 {% endmacro %}
