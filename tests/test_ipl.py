@@ -21,10 +21,16 @@ class IplTests(unittest.TestCase):
         novo = (ROOT / "app" / "templates" / "novo_ipl.html").read_text(encoding="utf-8")
         for texto in ("Período", "Situação", "bi-funnel", "bi-arrow-clockwise", "bi-plus-circle"):
             self.assertIn(texto, listar)
-        self.assertIn("Evidência da prática", novo)
-        self.assertIn("Incluir ação (opcional)", novo)
+        self.assertNotIn("Evidência da prática", novo)
+        self.assertIn('title="Incluir ação"', novo)
         self.assertIn('name="trimestre"', novo)
         self.assertIn('name="ano_referencia"', novo)
+        self.assertIn('name="participante_tradimaq_id"', novo)
+        self.assertIn('name="participantes_cliente"', novo)
+        self.assertIn('.xlsx', novo)
+        self.assertNotIn("Salvar rascunho", novo)
+        self.assertNotIn("Finalizar IPL", novo)
+        self.assertIn('>Salvar</button>', novo)
 
     def test_competencia_nao_e_inferida_da_data(self):
         view = (ROOT / "app" / "views" / "ipl.py").read_text(encoding="utf-8")
@@ -36,6 +42,12 @@ class IplTests(unittest.TestCase):
         sql = (ROOT / "docs" / "criar_ipl.sql").read_text(encoding="utf-8")
         for tabela in ("ipl_avaliacoes", "ipl_respostas", "ipl_evidencias", "ipl_resposta_acoes", "ipl_historico"):
             self.assertIn("CREATE TABLE IF NOT EXISTS " + tabela, sql)
+
+    def test_ipl_upload_e_persistente(self):
+        upload = (ROOT / "app" / "upload_security.py").read_text(encoding="utf-8")
+        view = (ROOT / "app" / "views" / "ipl.py").read_text(encoding="utf-8")
+        self.assertIn('"ipl",', upload)
+        self.assertIn('"xlsx"', view)
 
 if __name__ == "__main__":
     unittest.main()
