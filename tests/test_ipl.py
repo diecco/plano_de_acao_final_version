@@ -1,0 +1,33 @@
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+class IplTests(unittest.TestCase):
+    def test_rotas_e_sidebar(self):
+        routes = (ROOT / "app" / "routes.py").read_text(encoding="utf-8")
+        sidebar = (ROOT / "app" / "templates" / "components" / "sidebar.html").read_text(encoding="utf-8")
+        self.assertIn("register_ipl_routes", routes)
+        self.assertIn("main.listar_ipl", sidebar)
+
+    def test_catalogo_e_pontuacao(self):
+        source = (ROOT / "app" / "utils" / "ipl_catalogo.py").read_text(encoding="utf-8")
+        for trecho in ('"nao_atende": 0', '"insatisfatorio": 1', '"basico": 4', '"pleno": 5'):
+            self.assertIn(trecho, source)
+        self.assertEqual(source.count('"codigo":'), 10)
+
+    def test_layout_e_funcionalidades(self):
+        listar = (ROOT / "app" / "templates" / "listar_ipl.html").read_text(encoding="utf-8")
+        novo = (ROOT / "app" / "templates" / "novo_ipl.html").read_text(encoding="utf-8")
+        for texto in ("Período", "Situação", "bi-funnel", "bi-arrow-clockwise", "bi-plus-circle"):
+            self.assertIn(texto, listar)
+        self.assertIn("Evidência da prática", novo)
+        self.assertIn("Incluir ação (opcional)", novo)
+
+    def test_migracao(self):
+        sql = (ROOT / "docs" / "criar_ipl.sql").read_text(encoding="utf-8")
+        for tabela in ("ipl_avaliacoes", "ipl_respostas", "ipl_evidencias", "ipl_resposta_acoes", "ipl_historico"):
+            self.assertIn("CREATE TABLE IF NOT EXISTS " + tabela, sql)
+
+if __name__ == "__main__":
+    unittest.main()
