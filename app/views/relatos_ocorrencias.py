@@ -5,6 +5,7 @@ from math import ceil
 from flask import abort, flash, redirect, render_template, request, session, url_for
 
 from app.decorators import login_required, module_required
+from app.services.centro_custos_scope import centros_ativos_da_mesma_unidade
 from app.services.fluig_relato_ocorrencia_import import (
     RelatoOcorrenciaImportError,
     parse_fluig_relatos_ocorrencias,
@@ -52,13 +53,30 @@ def _safe_next(value):
     return url_for("main.relatos_ocorrencias")
 
 
-def _scope_filter(alias="r"):
+def _scope_filter(alias="r", cursor=None):
     if session.get("perfil") in {"administrador", "avancado"}:
         return "1 = 1", []
     center_id = session.get("centro_custos_id")
     if not center_id:
         return "1 = 0", []
-    return f"{alias}.centro_custos_id = %s", [center_id]
+
+    owns_connection = cursor is None
+    conn = None
+    if owns_connection:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+    try:
+        centers = centros_ativos_da_mesma_unidade(cursor, center_id)
+    finally:
+        if owns_connection:
+            cursor.close()
+            conn.close()
+
+    center_ids = [center["id"] for center in centers if center.get("id") is not None]
+    if not center_ids:
+        center_ids = [center_id]
+    placeholders = ", ".join(["%s"] * len(center_ids))
+    return f"{alias}.centro_custos_id IN ({placeholders})", center_ids
 
 
 def _save_import(cursor, records, errors, filename, file_hash):
@@ -309,23 +327,21 @@ def register_relatos_ocorrencias_routes(blueprint):
                 }
                 for row in records
             }
-            scope_types, scope_type_parameters = _scope_filter()
             cursor.execute(f"""
                 SELECT DISTINCT tipo_relato
                 FROM relatos_ocorrencias r
-                WHERE {scope_types} AND tipo_relato IS NOT NULL AND tipo_relato <> ''
+                WHERE {scope} AND tipo_relato IS NOT NULL AND tipo_relato <> ''
                 ORDER BY tipo_relato
-            """, tuple(scope_type_parameters))
+            """, tuple(scope_parameters))
             types = [row["tipo_relato"] for row in cursor.fetchall()]
-            scope_responsibles, scope_responsible_parameters = _scope_filter()
             cursor.execute(f"""
                 SELECT DISTINCT responsavel_registro
                 FROM relatos_ocorrencias r
-                WHERE {scope_responsibles}
+                WHERE {scope}
                   AND responsavel_registro IS NOT NULL
                   AND TRIM(responsavel_registro) <> ''
                 ORDER BY responsavel_registro
-            """, tuple(scope_responsible_parameters))
+            """, tuple(scope_parameters))
             responsibles = [row["responsavel_registro"] for row in cursor.fetchall()]
         finally:
             cursor.close()

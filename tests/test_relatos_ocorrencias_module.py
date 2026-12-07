@@ -1,6 +1,8 @@
 import unittest
 from pathlib import Path
 
+from flask import session
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -37,6 +39,54 @@ class RelatosOcorrenciasModuleTest(unittest.TestCase):
         self.assertIn('session.get("centro_custos_id")', source)
         self.assertIn('{"administrador", "avancado"}', source)
         self.assertIn('session.get("gestor_ssma")', source)
+
+    def test_scope_includes_active_cost_centers_from_same_unit(self):
+        from app import create_app
+        from app.views.relatos_ocorrencias import _scope_filter
+
+        class CursorStub:
+            def execute(self, query, params):
+                self.query = query
+                self.params = params
+
+            def fetchall(self):
+                return [
+                    {"id": 13, "codigo": "1.10.0052.13"},
+                    {"id": 18, "codigo": "1.10.0052.18"},
+                ]
+
+        app = create_app()
+        with app.test_request_context("/relatos_ocorrencias"):
+            session["perfil"] = "intermediario"
+            session["centro_custos_id"] = 13
+            cursor = CursorStub()
+
+            scope, parameters = _scope_filter(cursor=cursor)
+
+        self.assertEqual(scope, "r.centro_custos_id IN (%s, %s)")
+        self.assertEqual(parameters, [13, 18])
+        self.assertEqual(cursor.params, (13,))
+        self.assertIn("TRIM(escopo.descricao)", cursor.query)
+
+    def test_scope_falls_back_to_user_cost_center(self):
+        from app import create_app
+        from app.views.relatos_ocorrencias import _scope_filter
+
+        class CursorStub:
+            def execute(self, query, params):
+                pass
+
+            def fetchall(self):
+                return []
+
+        app = create_app()
+        with app.test_request_context("/relatos_ocorrencias"):
+            session["perfil"] = "intermediario"
+            session["centro_custos_id"] = 13
+            scope, parameters = _scope_filter(cursor=CursorStub())
+
+        self.assertEqual(scope, "r.centro_custos_id IN (%s)")
+        self.assertEqual(parameters, [13])
 
     def test_sidebar_exposes_read_only_module(self):
         sidebar = (ROOT / "app" / "templates" / "components" / "sidebar.html").read_text(
