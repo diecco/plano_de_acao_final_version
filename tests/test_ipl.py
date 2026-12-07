@@ -25,7 +25,8 @@ class IplTests(unittest.TestCase):
         self.assertIn('title="Incluir ação"', novo)
         self.assertIn('name="trimestre"', novo)
         self.assertIn('name="ano_referencia"', novo)
-        self.assertIn('name="participante_tradimaq_id"', novo)
+        self.assertIn('name="participantes_tradimaq_json"', novo)
+        self.assertIn("participantesTradimaqSelecionados", novo)
         self.assertIn('name="participantes_cliente"', novo)
         self.assertIn('.xlsx', novo)
         self.assertNotIn("Salvar rascunho", novo)
@@ -48,6 +49,14 @@ class IplTests(unittest.TestCase):
         view = (ROOT / "app" / "views" / "ipl.py").read_text(encoding="utf-8")
         self.assertIn('"ipl",', upload)
         self.assertIn('"xlsx"', view)
+
+    def test_multiplos_participantes_tradimaq(self):
+        view = (ROOT / "app" / "views" / "ipl.py").read_text(encoding="utf-8")
+        sql = (ROOT / "docs" / "adicionar_multiplos_participantes_ipl.sql").read_text(encoding="utf-8")
+        self.assertIn("participantes_tradimaq_json", view)
+        self.assertIn("ipl_participantes_tradimaq", view)
+        self.assertIn("CREATE TABLE IF NOT EXISTS ipl_participantes_tradimaq", sql)
+        self.assertIn("INSERT IGNORE", sql)
 
 if __name__ == "__main__":
     unittest.main()
