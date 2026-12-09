@@ -22,6 +22,7 @@ class IplTests(unittest.TestCase):
         for texto in ("Período", "Situação", "bi-funnel", "bi-arrow-clockwise", "bi-plus-circle"):
             self.assertIn(texto, listar)
         self.assertIn('class="th-label text-nowrap">Práticas abaixo</span>', listar)
+        self.assertIn('style="table-layout:fixed"', listar)
         self.assertIn("Plano de ação", listar)
         self.assertIn("btn-group btn-group-sm", listar)
         self.assertIn('thead class="table-light"', listar)
