@@ -21,7 +21,7 @@ class IplTests(unittest.TestCase):
         novo = (ROOT / "app" / "templates" / "novo_ipl.html").read_text(encoding="utf-8")
         for texto in ("Período", "Situação", "bi-funnel", "bi-arrow-clockwise", "bi-plus-circle"):
             self.assertIn(texto, listar)
-        self.assertIn("Práticas abaixo da meta", listar)
+        self.assertIn('class="th-label text-nowrap">Práticas abaixo</span>', listar)
         self.assertIn("Plano de ação", listar)
         self.assertIn("btn-group btn-group-sm", listar)
         self.assertIn('thead class="table-light"', listar)
