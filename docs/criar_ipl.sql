@@ -1,4 +1,6 @@
--- IPL trimestral - executar no schema de homologação.
+-- IPL trimestral - implantação inicial no schema de produção.
+-- Este arquivo já contém a estrutura final, inclusive múltiplos participantes Tradimaq.
+-- Em uma base sem o módulo IPL, execute somente este script.
 CREATE TABLE IF NOT EXISTS ipl_avaliacoes (
   id INT AUTO_INCREMENT PRIMARY KEY,
   centro_custos_id INT NOT NULL,
@@ -6,7 +8,6 @@ CREATE TABLE IF NOT EXISTS ipl_avaliacoes (
   ano SMALLINT NOT NULL,
   trimestre TINYINT NOT NULL,
   avaliador VARCHAR(255) NOT NULL,
-  participante_tradimaq_id INT NULL,
   participantes_cliente TEXT NULL,
   referencia VARCHAR(120) NULL,
   observacoes TEXT NULL,
@@ -23,7 +24,6 @@ CREATE TABLE IF NOT EXISTS ipl_avaliacoes (
   atualizado_em DATETIME NULL ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_ipl_periodo (ano,trimestre), INDEX idx_ipl_status (status),
   CONSTRAINT fk_ipl_cc FOREIGN KEY (centro_custos_id) REFERENCES centros_custos(id),
-  CONSTRAINT fk_ipl_participante FOREIGN KEY (participante_tradimaq_id) REFERENCES usuarios(id),
   CONSTRAINT fk_ipl_criador FOREIGN KEY (criado_por) REFERENCES usuarios(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

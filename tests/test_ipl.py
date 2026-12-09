@@ -56,6 +56,8 @@ class IplTests(unittest.TestCase):
         sql = (ROOT / "docs" / "criar_ipl.sql").read_text(encoding="utf-8")
         for tabela in ("ipl_avaliacoes", "ipl_respostas", "ipl_evidencias", "ipl_resposta_acoes", "ipl_historico"):
             self.assertIn("CREATE TABLE IF NOT EXISTS " + tabela, sql)
+        self.assertIn("CREATE TABLE IF NOT EXISTS ipl_participantes_tradimaq", sql)
+        self.assertNotIn("participante_tradimaq_id", sql)
 
     def test_ipl_upload_e_persistente(self):
         upload = (ROOT / "app" / "upload_security.py").read_text(encoding="utf-8")

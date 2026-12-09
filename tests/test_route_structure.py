@@ -13,7 +13,19 @@ class RouteStructureTests(unittest.TestCase):
         }
 
     def test_total_route_contract_is_preserved(self):
-        self.assertEqual(len(self.routes), 259)
+        self.assertEqual(len(self.routes), 285)
+
+    def test_ipl_routes_are_registered(self):
+        expected = {
+            ("/gestao_ssma/ipl", ("GET",)): "main.listar_ipl",
+            ("/gestao_ssma/ipl/novo", ("GET", "POST")): "main.novo_ipl",
+            ("/gestao_ssma/ipl/<int:id>", ("GET",)): "main.detalhar_ipl",
+            ("/gestao_ssma/ipl/<int:id>/evidencia/<int:evidencia_id>", ("GET",)):
+                "main.evidencia_ipl",
+            ("/gestao_ssma/ipl/<int:id>/excluir", ("POST",)): "main.excluir_ipl",
+        }
+        for route_contract, endpoint in expected.items():
+            self.assertEqual(self.routes.get(route_contract), endpoint)
 
     def test_occurrence_report_routes_are_registered(self):
         expected = {
