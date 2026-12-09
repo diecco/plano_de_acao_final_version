@@ -21,6 +21,13 @@ class IplTests(unittest.TestCase):
         novo = (ROOT / "app" / "templates" / "novo_ipl.html").read_text(encoding="utf-8")
         for texto in ("Período", "Situação", "bi-funnel", "bi-arrow-clockwise", "bi-plus-circle"):
             self.assertIn(texto, listar)
+        self.assertIn("Práticas abaixo da meta", listar)
+        self.assertIn("Plano de ação", listar)
+        self.assertIn("btn-group btn-group-sm", listar)
+        self.assertIn('thead class="table-light"', listar)
+        self.assertNotIn("<span class=\"th-label\">Data</span>", listar)
+        self.assertNotIn("<span class=\"th-label\">Avaliador</span>", listar)
+        self.assertIn('colspan="6"', listar)
         self.assertNotIn("Evidência da prática", novo)
         self.assertIn('title="Incluir ação"', novo)
         self.assertIn('name="trimestre"', novo)
@@ -41,6 +48,7 @@ class IplTests(unittest.TestCase):
         self.assertIn('request.form.get("trimestre")', view)
         self.assertIn('request.form.get("ano_referencia")', view)
         self.assertNotIn('(data_avaliacao.month - 1) // 3 + 1', view)
+        self.assertIn('f",i.trimestre {direcao}"', view)
 
     def test_migracao(self):
         sql = (ROOT / "docs" / "criar_ipl.sql").read_text(encoding="utf-8")

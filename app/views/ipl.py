@@ -95,9 +95,11 @@ def register_ipl_routes(blueprint):
             filtros["periodo"] = "trimestre_atual"
         inicio, fim = _resolver_periodo(filtros["periodo"], request.args.get("data_inicio", ""), request.args.get("data_fim", ""))
         filtros.update(data_inicio=inicio.isoformat(), data_fim=fim.isoformat())
-        colunas = {"data_avaliacao": "i.data_avaliacao", "periodo": "i.ano", "avaliador": "i.avaliador", "percentual": "i.percentual", "itens_abaixo_meta": "i.itens_abaixo_meta", "total_acoes": "total_acoes", "status": "i.status"}
+        colunas = {"data_avaliacao": "i.data_avaliacao", "periodo": "i.ano", "percentual": "i.percentual", "itens_abaixo_meta": "i.itens_abaixo_meta", "total_acoes": "total_acoes", "status": "i.status"}
         filtros["sort"] = filtros["sort"] if filtros["sort"] in colunas else "data_avaliacao"
         filtros["order"] = filtros["order"] if filtros["order"] in {"asc", "desc"} else "desc"
+        direcao = filtros["order"].upper()
+        desempate_periodo = f",i.trimestre {direcao}" if filtros["sort"] == "periodo" else ""
         conn = get_db_connection(); cursor = conn.cursor(dictionary=True)
         try:
             where = ["i.ativo=1", "i.data_avaliacao BETWEEN %s AND %s"]
@@ -113,7 +115,7 @@ def register_ipl_routes(blueprint):
                 LEFT JOIN ipl_resposta_acoes ra ON ra.resposta_id=r.id
                 LEFT JOIN acoes a ON a.id=ra.acao_id AND a.ativo=1
                 WHERE {' AND '.join(where)} GROUP BY i.id,u.nome
-                ORDER BY {colunas[filtros['sort']]} {filtros['order'].upper()},i.id DESC
+                ORDER BY {colunas[filtros['sort']]} {direcao}{desempate_periodo},i.id DESC
             """, tuple(params))
             avaliacoes = cursor.fetchall()
             indicadores = {"total": len(avaliacoes), "nota_media": round(sum(float(x["percentual"] or 0) for x in avaliacoes) / len(avaliacoes), 2) if avaliacoes else 0, "abaixo_meta": sum(int(x["itens_abaixo_meta"] or 0) for x in avaliacoes), "acoes": sum(int(x["total_acoes"] or 0) for x in avaliacoes), "pendentes": sum(int(x["acoes_pendentes"] or 0) for x in avaliacoes)}
