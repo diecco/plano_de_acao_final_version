@@ -1844,22 +1844,72 @@ def register_recrutamento_routes(blueprint):
     @blueprint.route("/recrutamento/minhas-avaliacoes")
     @login_required
     def minhas_avaliacoes_recrutamento():
+        busca = (request.args.get("busca") or "").strip()
+        status = (request.args.get("status") or "").strip()
+        data_inicio = (request.args.get("data_inicio") or "").strip()
+        data_fim = (request.args.get("data_fim") or "").strip()
+        sort = (request.args.get("sort") or "prazo").strip()
+        order = (request.args.get("order") or "asc").strip().lower()
+        colunas_ordenacao = {
+            "candidato": "c.nome",
+            "cargo": "ca.cargo_pretendido",
+            "avaliacao": "e.nome",
+            "prazo": "e.data_prevista",
+            "situacao": "e.status",
+        }
+        status_validos = ("pendente", "agendada", "realizada", "dispensada", "cancelada")
+        if status not in status_validos:
+            status = ""
+        if sort not in colunas_ordenacao:
+            sort = "prazo"
+        if order not in ("asc", "desc"):
+            order = "asc"
+        order_clause = f"{colunas_ordenacao[sort]} {order.upper()}, e.id DESC"
         page = request.args.get("page", 1, type=int)
         per_page = 30
         if page < 1:
             page = 1
 
+        condicoes = [
+            "e.avaliador_id = %s",
+            "e.tipo <> 'entrevista_comportamental'",
+        ]
+        parametros = [session["usuario_id"]]
+        if busca:
+            termo = f"%{busca}%"
+            condicoes.append(
+                "(c.nome LIKE %s OR ca.cargo_pretendido LIKE %s OR e.nome LIKE %s)"
+            )
+            parametros.extend([termo, termo, termo])
+        if status:
+            condicoes.append("e.status = %s")
+            parametros.append(status)
+        if data_inicio:
+            condicoes.append("e.data_prevista >= %s")
+            parametros.append(data_inicio)
+        if data_fim:
+            condicoes.append("e.data_prevista <= %s")
+            parametros.append(data_fim)
+        where_clause = " AND ".join(condicoes)
+
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
         try:
-            cursor.execute("""
-                SELECT COUNT(*) AS total
+            cursor.execute(f"""
+                SELECT COUNT(*) AS total,
+                       COALESCE(SUM(e.status NOT IN ('realizada', 'dispensada', 'cancelada')), 0) AS pendentes,
+                       COALESCE(SUM(e.status = 'realizada'), 0) AS concluidas,
+                       COALESCE(SUM(
+                           e.status NOT IN ('realizada', 'dispensada', 'cancelada')
+                           AND e.data_prevista < CURDATE()
+                       ), 0) AS vencidas
                 FROM recrutamento_etapas e
                 JOIN recrutamento_candidaturas ca ON ca.id = e.candidatura_id
-                WHERE e.avaliador_id = %s
-                  AND e.tipo <> 'entrevista_comportamental'
-            """, (session["usuario_id"],))
-            total_registros = cursor.fetchone()["total"]
+                JOIN recrutamento_candidatos c ON c.id = ca.candidato_id
+                WHERE {where_clause}
+            """, tuple(parametros))
+            indicadores = cursor.fetchone()
+            total_registros = indicadores["total"]
             total_paginas = (
                 total_registros + per_page - 1
             ) // per_page
@@ -1868,7 +1918,7 @@ def register_recrutamento_routes(blueprint):
                 page = total_paginas
 
             offset = (page - 1) * per_page
-            cursor.execute("""
+            cursor.execute(f"""
                 SELECT e.id AS etapa_id, e.nome AS etapa_nome, e.status,
                        e.resultado, e.data_prevista, e.realizada_em,
                        c.nome AS candidato_nome, c.telefone,
@@ -1877,11 +1927,10 @@ def register_recrutamento_routes(blueprint):
                 FROM recrutamento_etapas e
                 JOIN recrutamento_candidaturas ca ON ca.id = e.candidatura_id
                 JOIN recrutamento_candidatos c ON c.id = ca.candidato_id
-                WHERE e.avaliador_id = %s
-                  AND e.tipo <> 'entrevista_comportamental'
-                ORDER BY (e.status = 'realizada'), e.data_prevista, c.nome
+                WHERE {where_clause}
+                ORDER BY {order_clause}
                 LIMIT %s OFFSET %s
-            """, (session["usuario_id"], per_page, offset))
+            """, tuple(parametros + [per_page, offset]))
             avaliacoes = cursor.fetchall()
         finally:
             cursor.close()
@@ -1890,6 +1939,22 @@ def register_recrutamento_routes(blueprint):
             "recrutamento_minhas_avaliacoes.html",
             avaliacoes=avaliacoes,
             resultados=RESULTADOS_ETAPA,
+            status_etapa={
+                "pendente": "Pendente",
+                "agendada": "Agendada",
+                "realizada": "Realizada",
+                "dispensada": "Dispensada",
+                "cancelada": "Cancelada",
+            },
+            indicadores=indicadores,
+            filtros={
+                "busca": busca,
+                "status": status,
+                "data_inicio": data_inicio,
+                "data_fim": data_fim,
+                "sort": sort,
+                "order": order,
+            },
             page=page,
             per_page=per_page,
             total_registros=total_registros,

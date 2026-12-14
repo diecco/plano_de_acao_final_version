@@ -70,6 +70,21 @@ class RecrutamentoModuleTests(unittest.TestCase):
         self.assertIn(">Voltar</a>", detalhe)
         self.assertNotIn('data-bs-target="#modalEncerrarCandidatura" title="Encerrar processo"', detalhe)
 
+    def test_my_recruitment_evaluations_have_filters_cards_and_sorting(self):
+        view = (ROOT / "app" / "views" / "recrutamento.py").read_text(
+            encoding="utf-8"
+        )
+        template = (
+            ROOT / "app" / "templates" / "recrutamento_minhas_avaliacoes.html"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn('"avaliacao": "e.nome"', view)
+        self.assertIn("COALESCE(SUM(e.status = 'realizada')", view)
+        self.assertIn("{% macro ordenar(campo)", template)
+        self.assertIn("Prazo inicial", template)
+        self.assertIn("indicadores.vencidas", template)
+        self.assertIn('<td class="text-center">{{ item.etapa_nome }}</td>', template)
+
     def test_all_module_routes_require_exclusive_permission(self):
         source = (ROOT / "app" / "views" / "recrutamento.py").read_text(
             encoding="utf-8"
