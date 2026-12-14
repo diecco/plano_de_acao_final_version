@@ -45,6 +45,10 @@ def create_app():
     from app.views.checklists_dinamicos import carregar_checklists_sidebar
     app.context_processor(carregar_checklists_sidebar)
 
+    # O acesso a "Minhas Avaliações" depende de uma atribuição efetiva.
+    from app.views.avaliacao_desempenho import carregar_acesso_avaliacoes_desempenho
+    app.context_processor(carregar_acesso_avaliacoes_desempenho)
+
     # Funcionalidades reversíveis controladas por variáveis de ambiente.
     from app.feature_flags import register_feature_flags
     register_feature_flags(app)

@@ -286,53 +286,64 @@
             </section>
         {% endif %}
 
-        {% if session.get('acesso_gestao_pessoas') or is_admin %}
+        {% if session.get('acesso_gestao_pessoas') or is_admin or tem_avaliacoes_desempenho_atribuidas %}
             {% set endpoints_pessoas = [
                 'main.listar_reconhecimento',
-                'main.editar_reconhecimento'
-            ] %}
-            <section class="sidebar-module" data-search-label="gestão pessoas reconhecimentos">
-                <a href="{{ url_for('main.listar_reconhecimento') }}"
-                   class="sidebar-module-toggle sidebar-direct-link {% if request.endpoint in endpoints_pessoas %}active{% endif %}"
-                   title="Gestão de Pessoas">
-                    <i class="bi bi-people"></i>
-                    <span class="sidebar-label">Gestão de Pessoas</span>
-                </a>
-            </section>
-        {% endif %}
-
-        {% if session.get('gestor_rh') or session.get('pode_ser_lider_avaliacao') or is_admin %}
-            {% set endpoints_avaliacao_desempenho = [
-                'main.ciclos_avaliacao_desempenho',
-                'main.novo_ciclo_avaliacao_desempenho',
-                'main.detalhar_ciclo_avaliacao_desempenho',
+                'main.lancar_reconhecimento',
+                'main.editar_reconhecimento',
                 'main.minhas_avaliacoes_desempenho',
                 'main.preencher_avaliacao_desempenho'
             ] %}
-            <section class="sidebar-module" data-search-label="recursos humanos avaliação desempenho ciclos minhas avaliações">
-                <button class="sidebar-module-toggle {% if request.endpoint in endpoints_avaliacao_desempenho %}active{% endif %}"
+            <section class="sidebar-module" data-search-label="gestão pessoas reconhecimentos minhas avaliações">
+                <button class="sidebar-module-toggle {% if request.endpoint in endpoints_pessoas %}active{% endif %}"
                         type="button" data-bs-toggle="collapse"
-                        data-bs-target="#menuRecursosHumanos"
-                        aria-expanded="{{ 'true' if request.endpoint in endpoints_avaliacao_desempenho else 'false' }}"
-                        aria-controls="menuRecursosHumanos" title="Recursos Humanos">
-                    <i class="bi bi-person-badge"></i>
-                    <span class="sidebar-label">Recursos Humanos</span>
+                        data-bs-target="#menuGestaoPessoas"
+                        aria-expanded="{{ 'true' if request.endpoint in endpoints_pessoas else 'false' }}"
+                        aria-controls="menuGestaoPessoas" title="Gestão de Pessoas">
+                    <i class="bi bi-people"></i>
+                    <span class="sidebar-label">Gestão de Pessoas</span>
                     <i class="bi bi-chevron-down sidebar-chevron"></i>
                 </button>
-                <div class="collapse sidebar-submenu {% if request.endpoint in endpoints_avaliacao_desempenho %}show{% endif %}"
-                     id="menuRecursosHumanos" data-bs-parent="#sidebarMenuAccordion">
-                    {% if session.get('gestor_rh') or is_admin %}
-                    <a href="{{ url_for('main.ciclos_avaliacao_desempenho') }}"
-                       class="sidebar-link {% if request.endpoint in ['main.ciclos_avaliacao_desempenho','main.novo_ciclo_avaliacao_desempenho','main.detalhar_ciclo_avaliacao_desempenho'] %}active{% endif %}">
-                        <i class="bi bi-calendar-range"></i><span>Ciclos de avaliação</span>
+                <div class="collapse sidebar-submenu {% if request.endpoint in endpoints_pessoas %}show{% endif %}"
+                     id="menuGestaoPessoas" data-bs-parent="#sidebarMenuAccordion">
+                    {% if session.get('acesso_gestao_pessoas') or is_admin %}
+                    <a href="{{ url_for('main.listar_reconhecimento') }}"
+                       class="sidebar-link {% if request.endpoint in ['main.listar_reconhecimento','main.lancar_reconhecimento','main.editar_reconhecimento'] %}active{% endif %}">
+                        <i class="bi bi-award"></i><span>Reconhecimentos</span>
                     </a>
                     {% endif %}
-                    {% if session.get('pode_ser_lider_avaliacao') or is_admin %}
+                    {% if tem_avaliacoes_desempenho_atribuidas %}
                     <a href="{{ url_for('main.minhas_avaliacoes_desempenho') }}"
                        class="sidebar-link {% if request.endpoint in ['main.minhas_avaliacoes_desempenho','main.preencher_avaliacao_desempenho'] %}active{% endif %}">
                         <i class="bi bi-clipboard-check"></i><span>Minhas avaliações</span>
                     </a>
                     {% endif %}
+                </div>
+            </section>
+        {% endif %}
+
+        {% if session.get('gestor_rh') or is_admin %}
+            {% set endpoints_avaliacao_desempenho = [
+                'main.ciclos_avaliacao_desempenho',
+                'main.novo_ciclo_avaliacao_desempenho',
+                'main.detalhar_ciclo_avaliacao_desempenho'
+            ] %}
+            <section class="sidebar-module" data-search-label="gestão rh ciclos avaliação desempenho">
+                <button class="sidebar-module-toggle {% if request.endpoint in endpoints_avaliacao_desempenho %}active{% endif %}"
+                        type="button" data-bs-toggle="collapse"
+                        data-bs-target="#menuGestaoRh"
+                        aria-expanded="{{ 'true' if request.endpoint in endpoints_avaliacao_desempenho else 'false' }}"
+                        aria-controls="menuGestaoRh" title="Gestão RH">
+                    <i class="bi bi-person-badge"></i>
+                    <span class="sidebar-label">Gestão RH</span>
+                    <i class="bi bi-chevron-down sidebar-chevron"></i>
+                </button>
+                <div class="collapse sidebar-submenu {% if request.endpoint in endpoints_avaliacao_desempenho %}show{% endif %}"
+                     id="menuGestaoRh" data-bs-parent="#sidebarMenuAccordion">
+                    <a href="{{ url_for('main.ciclos_avaliacao_desempenho') }}"
+                       class="sidebar-link {% if request.endpoint in ['main.ciclos_avaliacao_desempenho','main.novo_ciclo_avaliacao_desempenho','main.detalhar_ciclo_avaliacao_desempenho'] %}active{% endif %}">
+                        <i class="bi bi-calendar-range"></i><span>Ciclos de avaliação</span>
+                    </a>
                 </div>
             </section>
         {% endif %}
