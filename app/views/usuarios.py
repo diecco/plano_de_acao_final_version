@@ -53,6 +53,11 @@ def register_usuarios_routes(blueprint):
                 if request.form.get('pode_ser_lider_ssma') == '1'
                 else 0
             )
+            pode_ser_lider_avaliacao = (
+                1
+                if request.form.get('pode_ser_lider_avaliacao') == '1'
+                else 0
+            )
 
             perfil = (request.form.get('perfil') or '').strip() or None
             senha_plana = request.form.get('senha') or None
@@ -222,6 +227,7 @@ def register_usuarios_routes(blueprint):
                 gestor_ssma = 0
                 pode_criar_agendamento_ssma = 0
                 pode_ser_lider_ssma = 0
+                pode_ser_lider_avaliacao = 0
 
             try:
                 cursor.execute("""
@@ -326,6 +332,7 @@ def register_usuarios_routes(blueprint):
                         gestor_ssma,
                         pode_criar_agendamento_ssma,
                         pode_ser_lider_ssma,
+                        pode_ser_lider_avaliacao,
                         acesso_plano_acao,
                         acesso_ssma,
                         acesso_melhoria,
@@ -341,36 +348,10 @@ def register_usuarios_routes(blueprint):
                         pode_direcionar_desvios
                     )
                     VALUES (
-                        %s,
-                        %s,
-                        %s,
-                        %s,
-                        %s,
-                        %s,
-                        %s,
-                        %s,
-                        %s,
+                        %s, %s, %s, %s, %s, %s, %s, %s, %s,
                         1,
-                        %s,
-                        %s,
-                        %s,
-                        %s,
-                        %s,
-                        %s,
-                        %s,
-                        %s,
-                        %s,
-                        %s,
-                        %s,
-                        %s,
-                        %s,
-                        %s,
-                        %s,
-                        %s,
-                        %s,
-                        %s,
-                        %s,
-                        %s
+                        %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                        %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
                     )
                 """, (
                     nome,
@@ -389,6 +370,7 @@ def register_usuarios_routes(blueprint):
                     gestor_ssma,
                     pode_criar_agendamento_ssma,
                     pode_ser_lider_ssma,
+                    pode_ser_lider_avaliacao,
                     acesso_plano_acao,
                     acesso_ssma,
                     acesso_melhoria,
@@ -728,6 +710,13 @@ def register_usuarios_routes(blueprint):
                 ) == '1'
                 else 0
             )
+            pode_ser_lider_avaliacao = (
+                1
+                if request.form.get(
+                    'pode_ser_lider_avaliacao'
+                ) == '1'
+                else 0
+            )
 
             perfil = (
                 request.form.get('perfil') or ''
@@ -977,6 +966,7 @@ def register_usuarios_routes(blueprint):
                 gestor_ssma = 0
                 pode_criar_agendamento_ssma = 0
                 pode_ser_lider_ssma = 0
+                pode_ser_lider_avaliacao = 0
 
             try:
                 cursor.execute("""
@@ -1078,6 +1068,7 @@ def register_usuarios_routes(blueprint):
                             gestor_ssma = %s,
                             pode_criar_agendamento_ssma = %s,
                             pode_ser_lider_ssma = %s,
+                            pode_ser_lider_avaliacao = %s,
                             acesso_plano_acao = %s,
                             acesso_ssma = %s,
                             acesso_melhoria = %s,
@@ -1110,6 +1101,7 @@ def register_usuarios_routes(blueprint):
                         gestor_ssma,
                         pode_criar_agendamento_ssma,
                         pode_ser_lider_ssma,
+                        pode_ser_lider_avaliacao,
                         acesso_plano_acao,
                         acesso_ssma,
                         acesso_melhoria,
@@ -1146,6 +1138,7 @@ def register_usuarios_routes(blueprint):
                             gestor_ssma = %s,
                             pode_criar_agendamento_ssma = %s,
                             pode_ser_lider_ssma = %s,
+                            pode_ser_lider_avaliacao = %s,
                             acesso_plano_acao = %s,
                             acesso_ssma = %s,
                             acesso_melhoria = %s,
@@ -1177,6 +1170,7 @@ def register_usuarios_routes(blueprint):
                         gestor_ssma,
                         pode_criar_agendamento_ssma,
                         pode_ser_lider_ssma,
+                        pode_ser_lider_avaliacao,
                         acesso_plano_acao,
                         acesso_ssma,
                         acesso_melhoria,
