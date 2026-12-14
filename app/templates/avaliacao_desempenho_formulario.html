@@ -2,14 +2,15 @@
 {% block titulo %}Avaliação de {{ avaliacao.avaliado_nome }}{% endblock %}
 {% block extra_css %}
 <style>
-  .matriz-avaliacao { table-layout: fixed; min-width: 1120px; }
-  .matriz-avaliacao .col-criterio { width: 19%; }
-  .matriz-avaliacao .col-opcao { width: 8%; text-align: center; }
-  .matriz-avaliacao .col-justificativa { width: 33%; }
+  .matriz-avaliacao { table-layout: fixed; width: 100%; font-size: .88rem; }
+  .matriz-avaliacao .col-criterio { width: 30%; }
+  .matriz-avaliacao .col-opcao { width: 7%; text-align: center; }
+  .matriz-avaliacao .col-justificativa { width: 28%; }
   .matriz-avaliacao th { vertical-align: middle; text-align: center; }
   .matriz-avaliacao th:first-child,
   .matriz-avaliacao th:last-child { text-align: left; }
   .matriz-avaliacao td { vertical-align: middle; }
+  .matriz-avaliacao .descricao-criterio { display: block; margin-top: .2rem; color: #6c757d; font-size: .76rem; font-weight: 400; line-height: 1.25; }
   .matriz-avaliacao .form-check-input { width: 1.15rem; height: 1.15rem; cursor: pointer; }
   .matriz-avaliacao tr.linha-selecionada td { background: #fff4ed; }
 </style>
@@ -19,7 +20,7 @@
 <div class="card shadow-sm border-0 mb-4"><div class="card-body"><div class="row g-3"><div class="col-md-4"><small class="text-muted d-block">Colaborador</small><strong>{{ avaliacao.avaliado_nome }}</strong><div>{{ avaliacao.avaliado_matricula or '-' }}</div></div><div class="col-md-3"><small class="text-muted d-block">Função</small><strong>{{ avaliacao.cargo_nome or '-' }}</strong></div><div class="col-md-3"><small class="text-muted d-block">Unidade / contrato</small><strong>{{ avaliacao.centro_custos_codigo or '-' }}</strong><div>{{ avaliacao.centro_custos_descricao or '-' }}</div></div><div class="col-md-2"><small class="text-muted d-block">Prazo</small><strong>{{ avaliacao.prazo.strftime('%d/%m/%Y') }}</strong></div></div></div></div>
 <form method="post"><div class="card shadow-sm border-0 mb-4"><div class="card-body"><h5 class="text-laranja mb-1">Parâmetros de avaliação</h5><p class="text-muted mb-3">Selecione uma única classificação por critério. A justificativa é obrigatória para Ótimo, Ruim e Péssimo.</p>
 <div class="table-responsive"><table class="table table-bordered matriz-avaliacao mb-0"><colgroup><col class="col-criterio">{% for valor,rotulo,descricao in classificacoes %}<col class="col-opcao">{% endfor %}<col class="col-justificativa"></colgroup><thead><tr><th>Critério</th>{% for valor,rotulo,descricao in classificacoes %}<th title="{{ descricao }}">{{ rotulo }}</th>{% endfor %}<th>Justificativa / evidências</th></tr></thead><tbody>
-{% for codigo, nome in criterios %}{% set resposta=respostas.get(codigo,{}) %}<tr class="linha-matriz {% if resposta.classificacao %}linha-selecionada{% endif %}"><td><strong>{{ loop.index }}. {{ nome }}</strong></td>{% for valor,rotulo,descricao in classificacoes %}<td class="text-center"><input class="form-check-input classificacao-radio" type="radio" name="classificacao_{{ codigo }}" value="{{ valor }}" aria-label="{{ nome }}: {{ rotulo }}" {% if resposta.classificacao==valor %}checked{% endif %} {% if avaliacao.status=='concluida' %}disabled{% endif %}></td>{% endfor %}<td><input class="form-control form-control-sm" name="justificativa_{{ codigo }}" value="{{ resposta.justificativa or '' }}" placeholder="Registre fatos observáveis" {% if avaliacao.status=='concluida' %}disabled{% endif %}></td></tr>{% endfor %}
+{% for codigo, nome, descricao_criterio in criterios %}{% set resposta=respostas.get(codigo,{}) %}<tr class="linha-matriz {% if resposta.classificacao %}linha-selecionada{% endif %}"><td><strong>{{ loop.index }}. {{ nome }}</strong><span class="descricao-criterio">{{ descricao_criterio }}</span></td>{% for valor,rotulo,descricao in classificacoes %}<td class="text-center"><input class="form-check-input classificacao-radio" type="radio" name="classificacao_{{ codigo }}" value="{{ valor }}" aria-label="{{ nome }}: {{ rotulo }}" {% if resposta.classificacao==valor %}checked{% endif %} {% if avaliacao.status=='concluida' %}disabled{% endif %}></td>{% endfor %}<td><input class="form-control form-control-sm" name="justificativa_{{ codigo }}" value="{{ resposta.justificativa or '' }}" placeholder="Registre fatos observáveis" {% if avaliacao.status=='concluida' %}disabled{% endif %}></td></tr>{% endfor %}
 </tbody></table></div>
 </div></div>
 <div class="card shadow-sm border-0"><div class="card-body"><h5 class="text-laranja mb-3">Recomendação do supervisor</h5><div class="row g-3"><div class="col-md-4"><label class="form-label">Recomendação</label><select class="form-select" name="recomendacao" {% if avaliacao.status=='concluida' %}disabled{% endif %}><option value="">Selecione</option>{% for valor,rotulo in recomendacoes %}<option value="{{ valor }}" {% if avaliacao.recomendacao==valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}</select></div><div class="col-md-8"><label class="form-label">Fundamentação</label><textarea class="form-control" rows="3" name="fundamentacao" {% if avaliacao.status=='concluida' %}disabled{% endif %}>{{ avaliacao.fundamentacao or '' }}</textarea></div></div>

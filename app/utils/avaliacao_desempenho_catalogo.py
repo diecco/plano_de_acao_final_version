@@ -1,15 +1,51 @@
 """Catálogo estático da primeira versão da Avaliação de Desempenho."""
 
 CRITERIOS_AVALIACAO_DESEMPENHO = (
-    ("disciplina", "Disciplina"),
-    ("comprometimento", "Comprometimento"),
-    ("seguranca", "Segurança"),
-    ("competencia_tecnica", "Competência técnica"),
-    ("produtividade", "Produtividade"),
-    ("relacionamento_interpessoal", "Relacionamento interpessoal"),
-    ("atendimento_cliente", "Atendimento ao cliente"),
-    ("zelo_patrimonio", "Zelo pelo patrimônio"),
-    ("capacidade_evolucao", "Capacidade de evolução"),
+    (
+        "disciplina",
+        "Disciplina",
+        "Cumprimento de normas internas, horários, procedimentos e orientações legítimas da liderança.",
+    ),
+    (
+        "comprometimento",
+        "Comprometimento",
+        "Responsabilidade, cumprimento das atividades assumidas, iniciativa e confiabilidade na execução.",
+    ),
+    (
+        "seguranca",
+        "Segurança",
+        "Cumprimento dos procedimentos de segurança, identificação e comunicação de riscos e exercício responsável da recusa.",
+    ),
+    (
+        "competencia_tecnica",
+        "Competência técnica",
+        "Domínio do equipamento, habilidade operacional, qualidade técnica e autonomia compatível com a função.",
+    ),
+    (
+        "produtividade",
+        "Produtividade",
+        "Eficiência, qualidade e cumprimento das demandas, considerando condições operacionais e segurança.",
+    ),
+    (
+        "relacionamento_interpessoal",
+        "Relacionamento interpessoal",
+        "Respeito, cooperação, comunicação e convivência com colegas e liderança.",
+    ),
+    (
+        "atendimento_cliente",
+        "Atendimento ao cliente",
+        "Cordialidade, postura profissional, agilidade, comunicação e resolução de demandas dentro dos limites contratuais e de segurança.",
+    ),
+    (
+        "zelo_patrimonio",
+        "Zelo pelo patrimônio",
+        "Conservação dos equipamentos, inspeções, uso adequado dos recursos e comunicação de anomalias.",
+    ),
+    (
+        "capacidade_evolucao",
+        "Capacidade de evolução",
+        "Receptividade a feedbacks, aprendizado, aplicação de orientações e melhoria demonstrada ao longo do tempo.",
+    ),
 )
 
 CLASSIFICACOES_AVALIACAO_DESEMPENHO = (

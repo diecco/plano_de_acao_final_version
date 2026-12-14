@@ -401,10 +401,22 @@ def register_avaliacao_desempenho_routes(blueprint):
                 tuple(params_ciclos),
             )
             ciclos = cursor.fetchall()
+            cursor.execute(
+                f"""
+                SELECT DISTINCT avaliado.id, avaliado.nome, avaliado.matricula
+                  FROM avaliacoes_desempenho av
+                  JOIN usuarios avaliado ON avaliado.id=av.avaliado_id
+                 {filtro_ciclos}
+                 ORDER BY avaliado.nome
+                """,
+                tuple(params_ciclos),
+            )
+            colaboradores_filtro = cursor.fetchall()
             return render_template(
                 "avaliacao_desempenho_minhas.html",
                 avaliacoes=avaliacoes,
                 ciclos=ciclos,
+                colaboradores_filtro=colaboradores_filtro,
                 filtros=filtros,
                 today=date.today(),
             )
@@ -442,7 +454,7 @@ def register_avaliacao_desempenho_routes(blueprint):
                     raise ValueError("O ciclo não está aberto para preenchimento.")
                 acao = request.form.get("acao") or "salvar"
                 respostas = []
-                for codigo, nome in CRITERIOS_AVALIACAO_DESEMPENHO:
+                for codigo, nome, _descricao in CRITERIOS_AVALIACAO_DESEMPENHO:
                     classificacao = request.form.get(f"classificacao_{codigo}") or ""
                     justificativa = (request.form.get(f"justificativa_{codigo}") or "").strip()
                     if classificacao and classificacao not in CLASSIFICACOES_VALIDAS:

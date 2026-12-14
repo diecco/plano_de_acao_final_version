@@ -21,9 +21,13 @@ RECOMENDACOES_VALIDAS = catalogo.RECOMENDACOES_VALIDAS
 
 class AvaliacaoDesempenhoCatalogoTest(unittest.TestCase):
     def test_formulario_estatico_possui_nove_criterios_unicos(self):
-        codigos = [codigo for codigo, _ in CRITERIOS_AVALIACAO_DESEMPENHO]
+        codigos = [codigo for codigo, _nome, _descricao in CRITERIOS_AVALIACAO_DESEMPENHO]
         self.assertEqual(9, len(codigos))
         self.assertEqual(len(codigos), len(set(codigos)))
+
+    def test_todos_os_criterios_possuem_orientacao(self):
+        for _codigo, _nome, descricao in CRITERIOS_AVALIACAO_DESEMPENHO:
+            self.assertTrue(descricao.strip())
 
     def test_classificacoes_reproduzem_a_planilha_base(self):
         self.assertEqual(
