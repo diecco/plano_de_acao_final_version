@@ -450,14 +450,13 @@ def register_avaliacao_desempenho_routes(blueprint):
                     raise ValueError("Uma avaliação concluída não pode ser alterada.")
                 if avaliacao["ciclo_status"] != "aberto":
                     raise ValueError("O ciclo não está aberto para preenchimento.")
-                acao = request.form.get("acao") or "salvar"
                 respostas = []
                 for codigo, nome, _descricao in CRITERIOS_AVALIACAO_DESEMPENHO:
                     classificacao = request.form.get(f"classificacao_{codigo}") or ""
                     justificativa = (request.form.get(f"justificativa_{codigo}") or "").strip()
                     if classificacao and classificacao not in CLASSIFICACOES_VALIDAS:
                         raise ValueError(f"Classificação inválida em {nome}.")
-                    if acao == "concluir" and not classificacao:
+                    if not classificacao:
                         raise ValueError(f"Avalie o critério {nome}.")
                     if classificacao in CLASSIFICACOES_COM_JUSTIFICATIVA and not justificativa:
                         raise ValueError(f"Informe a justificativa do critério {nome}.")
@@ -483,7 +482,7 @@ def register_avaliacao_desempenho_routes(blueprint):
                         """,
                         (avaliacao_id, codigo, nome, classificacao, justificativa or None),
                     )
-                novo_status = "concluida" if acao == "concluir" else "em_andamento"
+                novo_status = "concluida"
                 cursor.execute(
                     """
                     UPDATE avaliacoes_desempenho
@@ -495,10 +494,7 @@ def register_avaliacao_desempenho_routes(blueprint):
                     (novo_status, None, comentarios_gerais or None, novo_status, avaliacao_id),
                 )
                 conn.commit()
-                flash(
-                    "Avaliação concluída com sucesso." if novo_status == "concluida" else "Rascunho salvo com sucesso.",
-                    "success",
-                )
+                flash("Avaliação salva com sucesso.", "success")
                 return redirect(url_for("main.preencher_avaliacao_desempenho", avaliacao_id=avaliacao_id))
 
             cursor.execute(
