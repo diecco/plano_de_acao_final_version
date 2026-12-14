@@ -1,6 +1,6 @@
 {% extends "layout.html" %}
 
-{% block titulo %}Meu Calendário de SSMA{% endblock %}
+{% block titulo %}Meu Calendário{% endblock %}
 
 {% block conteudo %}
 
@@ -137,6 +137,11 @@
         background: #fffaf0;
     }
 
+    .status-em_andamento {
+        border-left-color: #ea6a23;
+        background: #fff4ed;
+    }
+
     .status-vencida {
         border-left-color: #dc3545;
         background: #fff5f5;
@@ -204,7 +209,7 @@
 <div class="page-header">
     <h2 class="page-title">
         <i class="bi bi-calendar-check me-2"></i>
-        Meu Calendário de SSMA
+        Meu Calendário
     </h2>
 </div>
 
@@ -368,6 +373,8 @@
                                                                 Observação Comportamental
                                                             {% elif item.pratica == 'checklist_configuravel' %}
                                                                 {{ item.nome_checklist or 'Checklist configurável' }}
+                                                            {% elif item.pratica == 'avaliacao_desempenho' %}
+                                                                Avaliação de desempenho
                                                             {% else %}
                                                                 {{ item.pratica }}
                                                             {% endif %}
@@ -397,6 +404,13 @@
                                                             </div>
                                                         {% elif item.pratica == 'checklist_configuravel' %}
                                                             <div class="pratica-detalhe">Checklist configurável</div>
+                                                        {% elif item.pratica == 'avaliacao_desempenho' %}
+                                                            <div class="pratica-detalhe">
+                                                                Ciclo: {{ item.ciclo_nome }}
+                                                            </div>
+                                                            <div class="pratica-detalhe">
+                                                                Progresso: <strong>{{ item.avaliacoes_concluidas }} de {{ item.total_avaliacoes }}</strong> concluídas
+                                                            </div>
                                                         {% endif %}
 
                                                         <div class="pratica-status">
@@ -405,6 +419,9 @@
 
                                                             {% elif item.status_visual == 'hoje' %}
                                                                 <span class="badge bg-warning text-dark">Hoje</span>
+
+                                                            {% elif item.status_visual == 'em_andamento' %}
+                                                                <span class="badge bg-warning text-dark">Em andamento</span>
 
                                                             {% elif item.status_visual == 'vencida' %}
                                                                 <span class="badge bg-danger">Vencida</span>
@@ -432,7 +449,15 @@
                                                             {% endif %}
                                                         </div>
 
-                                                        {% if item.pode_executar %}
+                                                        {% if item.pratica == 'avaliacao_desempenho' %}
+                                                            <a href="{{ url_for('main.minhas_avaliacoes_desempenho', ciclo_id=item.ciclo_id) }}"
+                                                               class="btn btn-laranja btn-executar-pratica"
+                                                               title="Acessar avaliações">
+                                                                <i class="bi bi-clipboard-check me-1"></i>
+                                                                Acessar avaliações
+                                                            </a>
+
+                                                        {% elif item.pode_executar %}
                                                             <a href="{% if item.pratica == 'observacao_comportamental' %}{{ fluig_observacao_url }}{% else %}{{ url_for(
                                                                         'main.executar_agendamento_ssma',
                                                                         id=item.id

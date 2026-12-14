@@ -2006,7 +2006,6 @@ def register_agenda_ssma_routes(blueprint):
         methods=["GET"]
     )
     @login_required
-    @lider_ssma_required
     def meu_calendario_ssma():
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
@@ -2051,7 +2050,12 @@ def register_agenda_ssma_routes(blueprint):
                 matricula,
                 perfil,
                 centro_custos_id,
-                pode_ser_lider_ssma
+                pode_ser_lider_ssma,
+                EXISTS(
+                    SELECT 1
+                      FROM avaliacoes_desempenho av
+                     WHERE av.avaliador_id = usuarios.id
+                ) AS tem_avaliacoes_desempenho
             FROM usuarios
             WHERE id = %s
               AND ativo = 1
@@ -2072,12 +2076,15 @@ def register_agenda_ssma_routes(blueprint):
                 url_for("main.dashboard")
             )
 
-        if not int(lider.get("pode_ser_lider_ssma") or 0):
+        if not (
+            session.get("perfil") == "administrador"
+            or int(lider.get("pode_ser_lider_ssma") or 0)
+            or int(lider.get("tem_avaliacoes_desempenho") or 0)
+        ):
             fechar_conexao()
 
             flash(
-                "Seu usuário não está habilitado como líder "
-                "para receber agendamentos de SSMA.",
+                "Seu usuário não possui atividades atribuídas no calendário.",
                 "warning"
             )
 
@@ -2277,6 +2284,53 @@ def register_agenda_ssma_routes(blueprint):
 
             agendamentos = cursor.fetchall()
 
+            cursor.execute(
+                """
+                SELECT
+                    c.id AS ciclo_id,
+                    c.nome AS ciclo_nome,
+                    c.prazo AS data_programada,
+                    c.status AS ciclo_status,
+                    COUNT(av.id) AS total_avaliacoes,
+                    SUM(CASE WHEN av.status = 'concluida' THEN 1 ELSE 0 END)
+                        AS avaliacoes_concluidas
+                  FROM avaliacoes_desempenho av
+                  JOIN avaliacao_desempenho_ciclos c ON c.id = av.ciclo_id
+                 WHERE av.avaliador_id = %s
+                   AND c.prazo >= %s
+                   AND c.prazo <= %s
+                 GROUP BY c.id, c.nome, c.prazo, c.status
+                 ORDER BY c.prazo, c.id
+                """,
+                (usuario_logado_id, primeiro_dia_mes, ultimo_dia_mes),
+            )
+            atividades_avaliacao = cursor.fetchall()
+
+            for atividade in atividades_avaliacao:
+                total = int(atividade.get("total_avaliacoes") or 0)
+                concluidas = int(atividade.get("avaliacoes_concluidas") or 0)
+                if atividade.get("ciclo_status") == "cancelado":
+                    status = "cancelada"
+                elif total and concluidas >= total:
+                    status = "concluida"
+                elif concluidas:
+                    status = "em_andamento"
+                else:
+                    status = "agendada"
+
+                agendamentos.append({
+                    "id": None,
+                    "pratica": "avaliacao_desempenho",
+                    "data_programada": atividade["data_programada"],
+                    "status": status,
+                    "registro_executado_id": None,
+                    "houve_alteracao": 0,
+                    "ciclo_id": atividade["ciclo_id"],
+                    "ciclo_nome": atividade["ciclo_nome"],
+                    "total_avaliacoes": total,
+                    "avaliacoes_concluidas": concluidas,
+                })
+
         except Exception as e:
             fechar_conexao()
 
@@ -2376,6 +2430,17 @@ def register_agenda_ssma_routes(blueprint):
                 else:
                     status_visual = "agendada"
 
+            elif (
+                status_banco == "em_andamento"
+                and data_programada
+            ):
+                if data_programada < hoje:
+                    status_visual = "vencida"
+                elif data_programada == hoje:
+                    status_visual = "hoje"
+                else:
+                    status_visual = "em_andamento"
+
             elif status_banco == "vencida":
                 status_visual = "vencida"
 
@@ -2404,7 +2469,7 @@ def register_agenda_ssma_routes(blueprint):
             # ---------------------------------------------
 
             if status_visual in {
-                "agendada",
+                "agendada", "em_andamento",
                 "hoje"
             }:
                 resumo["agendadas"] += 1
