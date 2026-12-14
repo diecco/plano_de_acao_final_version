@@ -96,7 +96,7 @@
             </section>
         {% endif %}
 
-        {% if session.get('acesso_ssma') or session.get('pode_ser_lider_ssma') or is_admin %}
+        {% if session.get('acesso_ssma') or session.get('pode_ser_lider_ssma') or tem_avaliacoes_desempenho_atribuidas or is_admin %}
             {% set endpoints_ssma = [
                 'main.listar_hs',
                 'main.editar_hs',
@@ -135,7 +135,7 @@
                 <div class="collapse sidebar-submenu {% if request.endpoint in endpoints_ssma or checklist_ssma_ativo %}show{% endif %}"
                      id="menuSsma"
                      data-bs-parent="#sidebarMenuAccordion">
-                    {% if session.get('pode_ser_lider_ssma') or is_admin %}
+                    {% if session.get('pode_ser_lider_ssma') or tem_avaliacoes_desempenho_atribuidas or is_admin %}
                         <a href="{{ url_for('main.meu_calendario_ssma') }}"
                            class="sidebar-link {% if request.endpoint in ['main.meu_calendario_ssma', 'main.executar_agendamento_ssma'] %}active{% endif %}">
                             <i class="bi bi-calendar-check"></i><span>Meu calendário</span>
