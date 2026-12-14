@@ -12,6 +12,9 @@
     .historico-item { border-left:2px solid #f36b21; padding:0 0 14px 14px; }
     .modal-header-trackplan { background:#f36b21; color:#fff; }
     .btn-cabecalho-acao { min-width:42px; min-height:38px; display:inline-flex; align-items:center; justify-content:center; }
+    .processo-status-card { border:1px solid #e5e7eb; border-left:4px solid #f36b21; border-radius:10px; background:#fff; }
+    .curriculo-link { color:#ea6a23; font-weight:600; text-decoration:underline; text-underline-offset:2px; }
+    .curriculo-link:hover { color:#c95718; }
 </style>
 {% endblock %}
 
@@ -31,27 +34,45 @@
 {% endif %}
 
 <div class="card border-0 shadow-sm mb-4">
-    <div class="card-header bg-white d-flex align-items-center justify-content-between">
+    <div class="card-header bg-white">
         <h5 class="mb-0"><i class="bi bi-person-vcard me-2"></i>Dados do candidato</h5>
-        <div class="d-flex align-items-center gap-2">
-            {% if candidatura.curriculo_arquivo %}<a class="btn btn-laranja btn-cabecalho-acao" href="{{ url_for('main.baixar_curriculo_recrutamento', nome=candidatura.curriculo_arquivo) }}" title="Baixar currículo"><i class="bi bi-paperclip"></i></a>{% endif %}
-            {% if pode_gerenciar and candidatura.status in ('cadastrado', 'em_triagem') %}<form method="post" action="{{ url_for('main.iniciar_selecao_recrutamento', candidatura_id=candidatura.id) }}"><button class="btn btn-laranja btn-cabecalho-acao" type="submit" title="Iniciar seleção"><i class="bi bi-play-fill"></i></button></form>{% elif pode_gerenciar and candidatura.decisao_resultado %}<button class="btn btn-laranja btn-cabecalho-acao" type="button" data-bs-toggle="modal" data-bs-target="#modalReaproveitar" title="Reaproveitar candidatura"><i class="bi bi-arrow-repeat"></i></button>{% endif %}
-            {% if pode_encerrar %}<button class="btn btn-laranja btn-cabecalho-acao" type="button" data-bs-toggle="modal" data-bs-target="#modalEncerrarCandidatura" title="Encerrar processo"><i class="bi bi-x-circle"></i></button>{% endif %}
-            <a class="btn btn-cinza btn-cabecalho-acao" href="{{ url_for('main.recrutamento_candidatos') }}" title="Voltar"><i class="bi bi-arrow-left"></i></a>
-        </div>
     </div>
     <div class="card-body">
         <div class="row g-3">
             <div class="col-md-4"><small class="text-muted d-block">Nome</small><strong>{{ candidatura.nome }}</strong></div>
             <div class="col-md-3"><small class="text-muted d-block">CPF</small>{{ candidatura.cpf[:3] }}.{{ candidatura.cpf[3:6] }}.{{ candidatura.cpf[6:9] }}-{{ candidatura.cpf[9:] }}</div>
             <div class="col-md-5"><small class="text-muted d-block">Cargo pretendido</small>{{ candidatura.cargo_pretendido }}</div>
-            <div class="col-md-3"><small class="text-muted d-block">Telefone</small>{% if candidatura.telefone|length == 11 %}({{ candidatura.telefone[:2] }}) {{ candidatura.telefone[2:7] }}-{{ candidatura.telefone[7:] }}{% else %}({{ candidatura.telefone[:2] }}) {{ candidatura.telefone[2:6] }}-{{ candidatura.telefone[6:] }}{% endif %}</div>
+            <div class="col-md-2"><small class="text-muted d-block">Telefone</small>{% if candidatura.telefone|length == 11 %}({{ candidatura.telefone[:2] }}) {{ candidatura.telefone[2:7] }}-{{ candidatura.telefone[7:] }}{% else %}({{ candidatura.telefone[:2] }}) {{ candidatura.telefone[2:6] }}-{{ candidatura.telefone[6:] }}{% endif %}</div>
             <div class="col-md-3"><small class="text-muted d-block">E-mail</small>{{ candidatura.email or '-' }}</div>
-            <div class="col-md-3"><small class="text-muted d-block">Origem</small>{{ origens.get(candidatura.origem, candidatura.origem) }}{% if candidatura.detalhe_origem %} · {{ candidatura.detalhe_origem }}{% endif %}</div>
-            <div class="col-md-3"><small class="text-muted d-block">Localidade</small>{{ candidatura.cidade or '-' }}{% if candidatura.estado %} / {{ candidatura.estado }}{% endif %}</div>
+            <div class="col-md-2"><small class="text-muted d-block">Origem</small>{{ origens.get(candidatura.origem, candidatura.origem) }}{% if candidatura.detalhe_origem %} · {{ candidatura.detalhe_origem }}{% endif %}</div>
+            <div class="col-md-2"><small class="text-muted d-block">Localidade</small>{{ candidatura.cidade or '-' }}{% if candidatura.estado %} / {{ candidatura.estado }}{% endif %}</div>
+            <div class="col-md-3">
+                <small class="text-muted d-block">Currículo</small>
+                {% if candidatura.curriculo_arquivo %}
+                    <a class="curriculo-link" href="{{ url_for('main.baixar_curriculo_recrutamento', nome=candidatura.curriculo_arquivo) }}" title="Baixar currículo"><i class="bi bi-paperclip me-1"></i>Arquivo anexado</a>
+                {% else %}-{% endif %}
+            </div>
         </div>
     </div>
 </div>
+
+{% if pode_gerenciar and (candidatura.status in ('cadastrado', 'em_triagem') or candidatura.decisao_resultado) %}
+<div class="processo-status-card shadow-sm mb-4">
+    <div class="d-flex align-items-center justify-content-between gap-3 p-3">
+        <div>
+            <small class="text-muted d-block">Situação do processo</small>
+            <strong>{{ 'Aguardando início da seleção' if candidatura.status in ('cadastrado', 'em_triagem') else status_candidatura.get(candidatura.status, candidatura.status|replace('_', ' ')|title) }}</strong>
+        </div>
+        {% if candidatura.status in ('cadastrado', 'em_triagem') %}
+            <form method="post" action="{{ url_for('main.iniciar_selecao_recrutamento', candidatura_id=candidatura.id) }}">
+                <button class="btn btn-laranja btn-cabecalho-acao" type="submit" title="Iniciar seleção"><i class="bi bi-play-fill"></i></button>
+            </form>
+        {% elif candidatura.decisao_resultado %}
+            <button class="btn btn-laranja btn-cabecalho-acao" type="button" data-bs-toggle="modal" data-bs-target="#modalReaproveitar" title="Reaproveitar candidatura"><i class="bi bi-arrow-repeat"></i></button>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
 
 {% if candidatura.status not in ('cadastrado', 'em_triagem') %}
 <div class="d-flex align-items-center justify-content-between mb-3">
@@ -426,6 +447,10 @@
             </div>
         {% else %}<p class="text-muted mb-0">Nenhum evento registrado.</p>{% endfor %}
     </div>
+</div>
+
+<div class="d-flex justify-content-start mt-3">
+    <a class="btn btn-cinza" href="{{ url_for('main.recrutamento_candidatos') }}">Voltar</a>
 </div>
 
 {% if pode_encerrar %}

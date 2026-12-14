@@ -59,6 +59,17 @@ class RecrutamentoModuleTests(unittest.TestCase):
         self.assertIn("item.data_cadastro.strftime('%d/%m/%Y')", candidatos)
         self.assertIn("sort=sort, order=order", candidatos)
 
+    def test_candidate_detail_uses_contextual_process_actions(self):
+        detalhe = (
+            ROOT / "app" / "templates" / "recrutamento_candidatura_detalhe.html"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("processo-status-card", detalhe)
+        self.assertIn("Aguardando início da seleção", detalhe)
+        self.assertIn(">Arquivo anexado</a>", detalhe)
+        self.assertIn(">Voltar</a>", detalhe)
+        self.assertNotIn('data-bs-target="#modalEncerrarCandidatura" title="Encerrar processo"', detalhe)
+
     def test_all_module_routes_require_exclusive_permission(self):
         source = (ROOT / "app" / "views" / "recrutamento.py").read_text(
             encoding="utf-8"
