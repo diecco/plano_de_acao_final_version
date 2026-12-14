@@ -15,6 +15,31 @@ from app.utils.db import get_db_connection
 STATUS_CICLO = {"aberto", "encerrado", "cancelado"}
 
 
+def carregar_acesso_avaliacoes_desempenho():
+    """Informa à sidebar se o usuário possui avaliações efetivamente atribuídas."""
+    usuario_id = session.get("usuario_id")
+    if not usuario_id:
+        return {"tem_avaliacoes_desempenho_atribuidas": False}
+
+    conn = None
+    cursor = None
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT 1 FROM avaliacoes_desempenho WHERE avaliador_id=%s LIMIT 1",
+            (usuario_id,),
+        )
+        return {"tem_avaliacoes_desempenho_atribuidas": cursor.fetchone() is not None}
+    except Exception:
+        return {"tem_avaliacoes_desempenho_atribuidas": False}
+    finally:
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
+
+
 def _obter_avaliacao(cursor, avaliacao_id):
     cursor.execute(
         """
@@ -329,9 +354,6 @@ def register_avaliacao_desempenho_routes(blueprint):
     @blueprint.route("/recursos_humanos/minhas_avaliacoes_desempenho")
     @login_required
     def minhas_avaliacoes_desempenho():
-        if not (session.get("pode_ser_lider_avaliacao") or session.get("perfil") == "administrador"):
-            flash("Seu usuário não está habilitado como líder avaliador.", "danger")
-            return redirect(url_for("main.inicio"))
         filtros = {
             "status": (request.args.get("status") or "").strip(),
             "ciclo_id": request.args.get("ciclo_id", type=int),
@@ -351,11 +373,15 @@ def register_avaliacao_desempenho_routes(blueprint):
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
         try:
-            where = []
-            params = []
-            if session.get("perfil") != "administrador":
-                where.append("av.avaliador_id=%s")
-                params.append(session["usuario_id"])
+            cursor.execute(
+                "SELECT 1 FROM avaliacoes_desempenho WHERE avaliador_id=%s LIMIT 1",
+                (session["usuario_id"],),
+            )
+            if not cursor.fetchone():
+                flash("Não existem avaliações atribuídas ao seu usuário.", "warning")
+                return redirect(url_for("main.inicio"))
+            where = ["av.avaliador_id=%s"]
+            params = [session["usuario_id"]]
             if filtros["status"] == "vencida":
                 where.append("av.status <> 'concluida' AND c.prazo < CURDATE()")
             elif filtros["status"] in {"pendente", "em_andamento", "concluida"}:
@@ -384,11 +410,8 @@ def register_avaliacao_desempenho_routes(blueprint):
                 tuple(params),
             )
             avaliacoes = cursor.fetchall()
-            params_ciclos = []
-            filtro_ciclos = ""
-            if session.get("perfil") != "administrador":
-                filtro_ciclos = "WHERE av.avaliador_id=%s"
-                params_ciclos.append(session["usuario_id"])
+            params_ciclos = [session["usuario_id"]]
+            filtro_ciclos = "WHERE av.avaliador_id=%s"
             cursor.execute(
                 f"""
                 SELECT DISTINCT c.id, c.nome, c.periodo_inicio, c.periodo_fim
