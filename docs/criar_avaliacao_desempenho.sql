@@ -1,4 +1,4 @@
--- Avaliação de Desempenho v1 — homologação
+-- Avaliação de Desempenho v1 — produção
 -- Execute uma única vez antes da publicação da aplicação.
 
 SET @sql = IF(
