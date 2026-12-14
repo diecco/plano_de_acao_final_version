@@ -24,6 +24,7 @@ def _obter_avaliacao(cursor, avaliacao_id):
                c.prazo, c.status ciclo_status,
                avaliador.nome avaliador_nome,
                avaliado.nome avaliado_nome, avaliado.matricula avaliado_matricula,
+               avaliado.centro_custos_id avaliado_centro_custos_id,
                cc.codigo centro_custos_codigo,
                cc.descricao centro_custos_descricao,
                ca.nome cargo_nome
@@ -46,6 +47,18 @@ def register_avaliacao_desempenho_routes(blueprint):
     @gestor_rh_required
     def ciclos_avaliacao_desempenho():
         status = (request.args.get("status") or "").strip()
+        colunas_ordenacao = {
+            "nome": "c.nome",
+            "periodo": "c.periodo_inicio",
+            "prazo": "c.prazo",
+            "total": "total_avaliacoes",
+            "progresso": "concluidas",
+            "status": "c.status",
+        }
+        sort = request.args.get("sort", "prazo")
+        order = request.args.get("order", "desc")
+        sort = sort if sort in colunas_ordenacao else "prazo"
+        order = order if order in {"asc", "desc"} else "desc"
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
         try:
@@ -66,7 +79,7 @@ def register_avaliacao_desempenho_routes(blueprint):
                   LEFT JOIN avaliacoes_desempenho av ON av.ciclo_id = c.id
                  {filtro}
                  GROUP BY c.id, criador.nome
-                 ORDER BY c.criado_em DESC, c.id DESC
+                 ORDER BY {colunas_ordenacao[sort]} {order.upper()}, c.id DESC
                 """,
                 tuple(params),
             )
@@ -82,6 +95,8 @@ def register_avaliacao_desempenho_routes(blueprint):
                 ciclos=ciclos,
                 indicadores=indicadores,
                 status=status,
+                sort=sort,
+                order=order,
             )
         finally:
             cursor.close()
@@ -135,6 +150,16 @@ def register_avaliacao_desempenho_routes(blueprint):
     @login_required
     @gestor_rh_required
     def detalhar_ciclo_avaliacao_desempenho(ciclo_id):
+        colunas_ordenacao = {
+            "lider": "avaliador.nome",
+            "matricula": "avaliado.matricula",
+            "avaliado": "avaliado.nome",
+            "status": "av.status",
+        }
+        sort = request.args.get("sort", "lider")
+        order = request.args.get("order", "asc")
+        sort = sort if sort in colunas_ordenacao else "lider"
+        order = order if order in {"asc", "desc"} else "asc"
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
         try:
@@ -143,39 +168,52 @@ def register_avaliacao_desempenho_routes(blueprint):
             if not ciclo:
                 flash("Ciclo de avaliação não encontrado.", "warning")
                 return redirect(url_for("main.ciclos_avaliacao_desempenho"))
+            escopo = "" if session.get("perfil") == "administrador" else " AND centro_custos_id=%s"
+            escopo_params = () if not escopo else (session.get("centro_custos_id"),)
             cursor.execute(
-                """
+                f"""
                 SELECT id, nome, matricula
                   FROM usuarios
                  WHERE ativo=1 AND tem_acesso_sistema=1
                    AND pode_ser_lider_avaliacao=1
+                   {escopo}
                  ORDER BY nome
-                """
+                """,
+                escopo_params,
             )
             lideres = cursor.fetchall()
             cursor.execute(
-                """
+                f"""
                 SELECT u.id, u.nome, u.matricula, cc.codigo centro_custos_codigo,
                        cc.descricao centro_custos_descricao, ca.nome cargo_nome
                   FROM usuarios u
                   LEFT JOIN centros_custos cc ON cc.id=u.centro_custos_id
                   LEFT JOIN cargos ca ON ca.id=u.cargo_id
                  WHERE u.ativo=1
+                   {'' if session.get('perfil') == 'administrador' else 'AND u.centro_custos_id=%s'}
                  ORDER BY u.nome
-                """
+                """,
+                escopo_params,
             )
             colaboradores = cursor.fetchall()
+            escopo_avaliacoes = (
+                "" if session.get("perfil") == "administrador"
+                else " AND avaliado.centro_custos_id=%s"
+            )
+            params_avaliacoes = [ciclo_id]
+            if escopo_avaliacoes:
+                params_avaliacoes.append(session.get("centro_custos_id"))
             cursor.execute(
-                """
+                f"""
                 SELECT av.*, avaliador.nome avaliador_nome,
                        avaliado.nome avaliado_nome, avaliado.matricula avaliado_matricula
                   FROM avaliacoes_desempenho av
                   JOIN usuarios avaliador ON avaliador.id=av.avaliador_id
                   JOIN usuarios avaliado ON avaliado.id=av.avaliado_id
-                 WHERE av.ciclo_id=%s
-                 ORDER BY avaliador.nome, avaliado.nome
+                 WHERE av.ciclo_id=%s {escopo_avaliacoes}
+                 ORDER BY {colunas_ordenacao[sort]} {order.upper()}, avaliado.nome
                 """,
-                (ciclo_id,),
+                tuple(params_avaliacoes),
             )
             avaliacoes = cursor.fetchall()
             return render_template(
@@ -184,6 +222,8 @@ def register_avaliacao_desempenho_routes(blueprint):
                 lideres=lideres,
                 colaboradores=colaboradores,
                 avaliacoes=avaliacoes,
+                sort=sort,
+                order=order,
             )
         finally:
             cursor.close()
@@ -206,20 +246,29 @@ def register_avaliacao_desempenho_routes(blueprint):
             ciclo = cursor.fetchone()
             if not ciclo or ciclo["status"] != "aberto":
                 raise ValueError("Somente ciclos abertos recebem novas atribuições.")
+            escopo_lider = "" if session.get("perfil") == "administrador" else " AND centro_custos_id=%s"
+            params_lider = [lider_id]
+            if escopo_lider:
+                params_lider.append(session.get("centro_custos_id"))
             cursor.execute(
-                """
+                f"""
                 SELECT id FROM usuarios
                  WHERE id=%s AND ativo=1 AND tem_acesso_sistema=1
                    AND pode_ser_lider_avaliacao=1
+                   {escopo_lider}
                 """,
-                (lider_id,),
+                tuple(params_lider),
             )
             if not cursor.fetchone():
                 raise ValueError("O líder selecionado não está habilitado para avaliações.")
             marcadores = ",".join(["%s"] * len(avaliados_ids))
+            escopo_avaliados = "" if session.get("perfil") == "administrador" else " AND centro_custos_id=%s"
+            params_avaliados = list(avaliados_ids)
+            if escopo_avaliados:
+                params_avaliados.append(session.get("centro_custos_id"))
             cursor.execute(
-                f"SELECT id FROM usuarios WHERE ativo=1 AND id IN ({marcadores})",
-                tuple(avaliados_ids),
+                f"SELECT id FROM usuarios WHERE ativo=1 AND id IN ({marcadores}) {escopo_avaliados}",
+                tuple(params_avaliados),
             )
             validos = {item["id"] for item in cursor.fetchall()}
             criadas = 0
@@ -324,7 +373,11 @@ def register_avaliacao_desempenho_routes(blueprint):
                 return redirect(url_for("main.minhas_avaliacoes_desempenho"))
             pode_acessar = (
                 session.get("perfil") == "administrador"
-                or session.get("gestor_rh")
+                or (
+                    session.get("gestor_rh")
+                    and avaliacao["avaliado_centro_custos_id"]
+                    == session.get("centro_custos_id")
+                )
                 or avaliacao["avaliador_id"] == session.get("usuario_id")
             )
             if not pode_acessar:
