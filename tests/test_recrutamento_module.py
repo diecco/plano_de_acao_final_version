@@ -204,6 +204,9 @@ class RecrutamentoModuleTests(unittest.TestCase):
         self.assertIn("parecer_rh", detalhe)
         self.assertNotIn("cpf", detalhe.lower())
         self.assertIn("curriculo_minha_avaliacao_recrutamento", source)
+        self.assertIn('class="curriculo-link"', detalhe)
+        self.assertIn("Arquivo anexado</a>", detalhe)
+        self.assertNotIn('class="btn-acao-icon"', detalhe)
 
     def test_parallel_flow_migration_is_available(self):
         migration = (ROOT / "docs" / "ajustar_fluxo_avaliacoes_recrutamento.sql").read_text(encoding="utf-8")
