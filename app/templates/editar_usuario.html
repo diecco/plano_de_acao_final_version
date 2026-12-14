@@ -307,6 +307,16 @@
                 </div>
 
                 <div class="col-md-6 campo-acesso-sistema">
+                    <label for="gestor_rh" class="form-label">
+                        Gestor de RH?
+                    </label>
+                    <select class="form-select" id="gestor_rh" name="gestor_rh">
+                        <option value="0" {% if not usuario.gestor_rh %}selected{% endif %}>Não</option>
+                        <option value="1" {% if usuario.gestor_rh %}selected{% endif %}>Sim</option>
+                    </select>
+                </div>
+
+                <div class="col-md-6 campo-acesso-sistema">
                     <label for="perfil" class="form-label">Perfil</label>
                     <select class="form-select" id="perfil" name="perfil">
                         <option value="">Selecione</option>
