@@ -160,6 +160,32 @@
                             </div>
                         </div>
 
+                        <hr>
+                        <div class="form-check mt-3">
+                            <input class="form-check-input" type="checkbox"
+                                   name="gestor_rh" id="gestor_rh"
+                                   {% if usuario.gestor_rh %}checked{% endif %}>
+                            <label class="form-check-label" for="gestor_rh">
+                                Gestor de RH
+                            </label>
+                            <div class="form-text">
+                                Abre ciclos e distribui avaliações de desempenho.
+                            </div>
+                        </div>
+
+                        <div class="form-check mt-3">
+                            <input class="form-check-input" type="checkbox"
+                                   name="pode_ser_lider_avaliacao"
+                                   id="pode_ser_lider_avaliacao"
+                                   {% if usuario.pode_ser_lider_avaliacao %}checked{% endif %}>
+                            <label class="form-check-label" for="pode_ser_lider_avaliacao">
+                                Líder avaliador de desempenho
+                            </label>
+                            <div class="form-text">
+                                Pode receber avaliações atribuídas pelo Gestor de RH.
+                            </div>
+                        </div>
+
                     </div>
                 </div>
 

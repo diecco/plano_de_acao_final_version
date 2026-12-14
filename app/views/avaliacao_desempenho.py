@@ -1,0 +1,416 @@
+from datetime import date, datetime
+
+from flask import flash, redirect, render_template, request, session, url_for
+
+from app.decorators import gestor_rh_required, login_required
+from app.utils.avaliacao_desempenho_catalogo import (
+    CLASSIFICACOES_AVALIACAO_DESEMPENHO,
+    CLASSIFICACOES_COM_JUSTIFICATIVA,
+    CLASSIFICACOES_VALIDAS,
+    CRITERIOS_AVALIACAO_DESEMPENHO,
+    RECOMENDACOES_AVALIACAO_DESEMPENHO,
+    RECOMENDACOES_VALIDAS,
+)
+from app.utils.db import get_db_connection
+
+
+STATUS_CICLO = {"aberto", "encerrado", "cancelado"}
+
+
+def _obter_avaliacao(cursor, avaliacao_id):
+    cursor.execute(
+        """
+        SELECT av.*, c.nome ciclo_nome, c.periodo_inicio, c.periodo_fim,
+               c.prazo, c.status ciclo_status,
+               avaliador.nome avaliador_nome,
+               avaliado.nome avaliado_nome, avaliado.matricula avaliado_matricula,
+               cc.codigo centro_custos_codigo,
+               cc.descricao centro_custos_descricao,
+               ca.nome cargo_nome
+          FROM avaliacoes_desempenho av
+          JOIN avaliacao_desempenho_ciclos c ON c.id = av.ciclo_id
+          JOIN usuarios avaliador ON avaliador.id = av.avaliador_id
+          JOIN usuarios avaliado ON avaliado.id = av.avaliado_id
+          LEFT JOIN centros_custos cc ON cc.id = avaliado.centro_custos_id
+          LEFT JOIN cargos ca ON ca.id = avaliado.cargo_id
+         WHERE av.id = %s
+        """,
+        (avaliacao_id,),
+    )
+    return cursor.fetchone()
+
+
+def register_avaliacao_desempenho_routes(blueprint):
+    @blueprint.route("/recursos_humanos/avaliacoes_desempenho")
+    @login_required
+    @gestor_rh_required
+    def ciclos_avaliacao_desempenho():
+        status = (request.args.get("status") or "").strip()
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            params = []
+            filtro = ""
+            if status in STATUS_CICLO:
+                filtro = "WHERE c.status = %s"
+                params.append(status)
+            cursor.execute(
+                f"""
+                SELECT c.*, criador.nome criado_por_nome,
+                       COUNT(av.id) total_avaliacoes,
+                       SUM(av.status = 'concluida') concluidas,
+                       SUM(av.status = 'em_andamento') em_andamento,
+                       SUM(av.status = 'pendente') pendentes
+                  FROM avaliacao_desempenho_ciclos c
+                  JOIN usuarios criador ON criador.id = c.criado_por
+                  LEFT JOIN avaliacoes_desempenho av ON av.ciclo_id = c.id
+                 {filtro}
+                 GROUP BY c.id, criador.nome
+                 ORDER BY c.criado_em DESC, c.id DESC
+                """,
+                tuple(params),
+            )
+            ciclos = cursor.fetchall()
+            indicadores = {
+                "ciclos": len(ciclos),
+                "avaliacoes": sum(int(item["total_avaliacoes"] or 0) for item in ciclos),
+                "concluidas": sum(int(item["concluidas"] or 0) for item in ciclos),
+                "pendentes": sum(int(item["pendentes"] or 0) for item in ciclos),
+            }
+            return render_template(
+                "avaliacao_desempenho_ciclos.html",
+                ciclos=ciclos,
+                indicadores=indicadores,
+                status=status,
+            )
+        finally:
+            cursor.close()
+            conn.close()
+
+    @blueprint.route("/recursos_humanos/avaliacoes_desempenho/novo", methods=["GET", "POST"])
+    @login_required
+    @gestor_rh_required
+    def novo_ciclo_avaliacao_desempenho():
+        if request.method == "GET":
+            return render_template("avaliacao_desempenho_novo_ciclo.html")
+
+        nome = (request.form.get("nome") or "").strip()
+        try:
+            periodo_inicio = date.fromisoformat(request.form.get("periodo_inicio") or "")
+            periodo_fim = date.fromisoformat(request.form.get("periodo_fim") or "")
+            prazo = date.fromisoformat(request.form.get("prazo") or "")
+        except ValueError:
+            flash("Informe corretamente o período e o prazo do ciclo.", "warning")
+            return redirect(url_for("main.novo_ciclo_avaliacao_desempenho"))
+        if not nome:
+            flash("Informe o nome do ciclo.", "warning")
+            return redirect(url_for("main.novo_ciclo_avaliacao_desempenho"))
+        if periodo_inicio > periodo_fim:
+            flash("O início do período não pode ser posterior ao seu término.", "warning")
+            return redirect(url_for("main.novo_ciclo_avaliacao_desempenho"))
+
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        try:
+            cursor.execute(
+                """
+                INSERT INTO avaliacao_desempenho_ciclos
+                    (nome, periodo_inicio, periodo_fim, prazo, status, criado_por)
+                VALUES (%s, %s, %s, %s, 'aberto', %s)
+                """,
+                (nome, periodo_inicio, periodo_fim, prazo, session["usuario_id"]),
+            )
+            ciclo_id = cursor.lastrowid
+            conn.commit()
+            flash("Ciclo de avaliação aberto com sucesso.", "success")
+            return redirect(url_for("main.detalhar_ciclo_avaliacao_desempenho", ciclo_id=ciclo_id))
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cursor.close()
+            conn.close()
+
+    @blueprint.route("/recursos_humanos/avaliacoes_desempenho/<int:ciclo_id>")
+    @login_required
+    @gestor_rh_required
+    def detalhar_ciclo_avaliacao_desempenho(ciclo_id):
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute("SELECT * FROM avaliacao_desempenho_ciclos WHERE id=%s", (ciclo_id,))
+            ciclo = cursor.fetchone()
+            if not ciclo:
+                flash("Ciclo de avaliação não encontrado.", "warning")
+                return redirect(url_for("main.ciclos_avaliacao_desempenho"))
+            cursor.execute(
+                """
+                SELECT id, nome, matricula
+                  FROM usuarios
+                 WHERE ativo=1 AND tem_acesso_sistema=1
+                   AND pode_ser_lider_avaliacao=1
+                 ORDER BY nome
+                """
+            )
+            lideres = cursor.fetchall()
+            cursor.execute(
+                """
+                SELECT u.id, u.nome, u.matricula, cc.codigo centro_custos_codigo,
+                       cc.descricao centro_custos_descricao, ca.nome cargo_nome
+                  FROM usuarios u
+                  LEFT JOIN centros_custos cc ON cc.id=u.centro_custos_id
+                  LEFT JOIN cargos ca ON ca.id=u.cargo_id
+                 WHERE u.ativo=1
+                 ORDER BY u.nome
+                """
+            )
+            colaboradores = cursor.fetchall()
+            cursor.execute(
+                """
+                SELECT av.*, avaliador.nome avaliador_nome,
+                       avaliado.nome avaliado_nome, avaliado.matricula avaliado_matricula
+                  FROM avaliacoes_desempenho av
+                  JOIN usuarios avaliador ON avaliador.id=av.avaliador_id
+                  JOIN usuarios avaliado ON avaliado.id=av.avaliado_id
+                 WHERE av.ciclo_id=%s
+                 ORDER BY avaliador.nome, avaliado.nome
+                """,
+                (ciclo_id,),
+            )
+            avaliacoes = cursor.fetchall()
+            return render_template(
+                "avaliacao_desempenho_ciclo_detalhe.html",
+                ciclo=ciclo,
+                lideres=lideres,
+                colaboradores=colaboradores,
+                avaliacoes=avaliacoes,
+            )
+        finally:
+            cursor.close()
+            conn.close()
+
+    @blueprint.post("/recursos_humanos/avaliacoes_desempenho/<int:ciclo_id>/atribuir")
+    @login_required
+    @gestor_rh_required
+    def atribuir_avaliacoes_desempenho(ciclo_id):
+        lider_id = request.form.get("lider_id", type=int)
+        avaliados_ids = sorted(set(request.form.getlist("avaliados_ids", type=int)))
+        if not lider_id or not avaliados_ids:
+            flash("Selecione o líder e ao menos um colaborador.", "warning")
+            return redirect(url_for("main.detalhar_ciclo_avaliacao_desempenho", ciclo_id=ciclo_id))
+
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute("SELECT status FROM avaliacao_desempenho_ciclos WHERE id=%s", (ciclo_id,))
+            ciclo = cursor.fetchone()
+            if not ciclo or ciclo["status"] != "aberto":
+                raise ValueError("Somente ciclos abertos recebem novas atribuições.")
+            cursor.execute(
+                """
+                SELECT id FROM usuarios
+                 WHERE id=%s AND ativo=1 AND tem_acesso_sistema=1
+                   AND pode_ser_lider_avaliacao=1
+                """,
+                (lider_id,),
+            )
+            if not cursor.fetchone():
+                raise ValueError("O líder selecionado não está habilitado para avaliações.")
+            marcadores = ",".join(["%s"] * len(avaliados_ids))
+            cursor.execute(
+                f"SELECT id FROM usuarios WHERE ativo=1 AND id IN ({marcadores})",
+                tuple(avaliados_ids),
+            )
+            validos = {item["id"] for item in cursor.fetchall()}
+            criadas = 0
+            ignoradas = 0
+            for avaliado_id in avaliados_ids:
+                if avaliado_id not in validos or avaliado_id == lider_id:
+                    ignoradas += 1
+                    continue
+                cursor.execute(
+                    """
+                    INSERT IGNORE INTO avaliacoes_desempenho
+                        (ciclo_id, avaliador_id, avaliado_id, status, atribuido_por)
+                    VALUES (%s, %s, %s, 'pendente', %s)
+                    """,
+                    (ciclo_id, lider_id, avaliado_id, session["usuario_id"]),
+                )
+                if cursor.rowcount:
+                    criadas += 1
+                else:
+                    ignoradas += 1
+            conn.commit()
+            flash(
+                f"{criadas} avaliação(ões) atribuída(s). "
+                f"{ignoradas} registro(s) ignorado(s) por duplicidade ou inconsistência.",
+                "success" if criadas else "warning",
+            )
+        except ValueError as exc:
+            conn.rollback()
+            flash(str(exc), "warning")
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cursor.close()
+            conn.close()
+        return redirect(url_for("main.detalhar_ciclo_avaliacao_desempenho", ciclo_id=ciclo_id))
+
+    @blueprint.post("/recursos_humanos/avaliacoes_desempenho/<int:ciclo_id>/status")
+    @login_required
+    @gestor_rh_required
+    def alterar_status_ciclo_avaliacao_desempenho(ciclo_id):
+        status = request.form.get("status")
+        if status not in STATUS_CICLO:
+            flash("Situação do ciclo inválida.", "warning")
+            return redirect(url_for("main.detalhar_ciclo_avaliacao_desempenho", ciclo_id=ciclo_id))
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        try:
+            cursor.execute(
+                "UPDATE avaliacao_desempenho_ciclos SET status=%s WHERE id=%s",
+                (status, ciclo_id),
+            )
+            conn.commit()
+            flash("Situação do ciclo atualizada.", "success")
+        finally:
+            cursor.close()
+            conn.close()
+        return redirect(url_for("main.detalhar_ciclo_avaliacao_desempenho", ciclo_id=ciclo_id))
+
+    @blueprint.route("/recursos_humanos/minhas_avaliacoes_desempenho")
+    @login_required
+    def minhas_avaliacoes_desempenho():
+        if not (session.get("pode_ser_lider_avaliacao") or session.get("perfil") == "administrador"):
+            flash("Seu usuário não está habilitado como líder avaliador.", "danger")
+            return redirect(url_for("main.inicio"))
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            filtro_usuario = "" if session.get("perfil") == "administrador" else "WHERE av.avaliador_id=%s"
+            params = () if not filtro_usuario else (session["usuario_id"],)
+            cursor.execute(
+                f"""
+                SELECT av.*, c.nome ciclo_nome, c.prazo, c.periodo_inicio, c.periodo_fim,
+                       avaliado.nome avaliado_nome, avaliado.matricula avaliado_matricula
+                  FROM avaliacoes_desempenho av
+                  JOIN avaliacao_desempenho_ciclos c ON c.id=av.ciclo_id
+                  JOIN usuarios avaliado ON avaliado.id=av.avaliado_id
+                 {filtro_usuario}
+                 ORDER BY (av.status='concluida'), c.prazo, avaliado.nome
+                """,
+                params,
+            )
+            avaliacoes = cursor.fetchall()
+            return render_template(
+                "avaliacao_desempenho_minhas.html",
+                avaliacoes=avaliacoes,
+                today=date.today(),
+            )
+        finally:
+            cursor.close()
+            conn.close()
+
+    @blueprint.route("/recursos_humanos/avaliacao_desempenho/<int:avaliacao_id>", methods=["GET", "POST"])
+    @login_required
+    def preencher_avaliacao_desempenho(avaliacao_id):
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            avaliacao = _obter_avaliacao(cursor, avaliacao_id)
+            if not avaliacao:
+                flash("Avaliação não encontrada.", "warning")
+                return redirect(url_for("main.minhas_avaliacoes_desempenho"))
+            pode_acessar = (
+                session.get("perfil") == "administrador"
+                or session.get("gestor_rh")
+                or avaliacao["avaliador_id"] == session.get("usuario_id")
+            )
+            if not pode_acessar:
+                flash("Esta avaliação não foi atribuída ao seu usuário.", "danger")
+                return redirect(url_for("main.minhas_avaliacoes_desempenho"))
+
+            if request.method == "POST":
+                if avaliacao["status"] == "concluida":
+                    raise ValueError("Uma avaliação concluída não pode ser alterada.")
+                if avaliacao["ciclo_status"] != "aberto":
+                    raise ValueError("O ciclo não está aberto para preenchimento.")
+                acao = request.form.get("acao") or "salvar"
+                respostas = []
+                for codigo, nome in CRITERIOS_AVALIACAO_DESEMPENHO:
+                    classificacao = request.form.get(f"classificacao_{codigo}") or ""
+                    justificativa = (request.form.get(f"justificativa_{codigo}") or "").strip()
+                    if classificacao and classificacao not in CLASSIFICACOES_VALIDAS:
+                        raise ValueError(f"Classificação inválida em {nome}.")
+                    if acao == "concluir" and not classificacao:
+                        raise ValueError(f"Avalie o critério {nome}.")
+                    if classificacao in CLASSIFICACOES_COM_JUSTIFICATIVA and not justificativa:
+                        raise ValueError(f"Informe a justificativa do critério {nome}.")
+                    respostas.append((codigo, nome, classificacao, justificativa))
+
+                recomendacao = request.form.get("recomendacao") or ""
+                fundamentacao = (request.form.get("fundamentacao") or "").strip()
+                if acao == "concluir":
+                    if recomendacao not in RECOMENDACOES_VALIDAS:
+                        raise ValueError("Informe a recomendação do supervisor.")
+                    if not fundamentacao:
+                        raise ValueError("Informe a fundamentação da recomendação.")
+
+                for codigo, nome, classificacao, justificativa in respostas:
+                    if not classificacao:
+                        continue
+                    cursor.execute(
+                        """
+                        INSERT INTO avaliacao_desempenho_respostas
+                            (avaliacao_id, criterio_codigo, criterio_nome,
+                             classificacao, justificativa)
+                        VALUES (%s, %s, %s, %s, %s)
+                        ON DUPLICATE KEY UPDATE
+                            classificacao=VALUES(classificacao),
+                            justificativa=VALUES(justificativa),
+                            atualizado_em=CURRENT_TIMESTAMP
+                        """,
+                        (avaliacao_id, codigo, nome, classificacao, justificativa or None),
+                    )
+                novo_status = "concluida" if acao == "concluir" else "em_andamento"
+                cursor.execute(
+                    """
+                    UPDATE avaliacoes_desempenho
+                       SET status=%s, recomendacao=%s, fundamentacao=%s,
+                           iniciado_em=COALESCE(iniciado_em, CURRENT_TIMESTAMP),
+                           concluido_em=CASE WHEN %s='concluida' THEN CURRENT_TIMESTAMP ELSE NULL END
+                     WHERE id=%s
+                    """,
+                    (novo_status, recomendacao or None, fundamentacao or None, novo_status, avaliacao_id),
+                )
+                conn.commit()
+                flash(
+                    "Avaliação concluída com sucesso." if novo_status == "concluida" else "Rascunho salvo com sucesso.",
+                    "success",
+                )
+                return redirect(url_for("main.preencher_avaliacao_desempenho", avaliacao_id=avaliacao_id))
+
+            cursor.execute(
+                "SELECT * FROM avaliacao_desempenho_respostas WHERE avaliacao_id=%s",
+                (avaliacao_id,),
+            )
+            respostas = {item["criterio_codigo"]: item for item in cursor.fetchall()}
+            return render_template(
+                "avaliacao_desempenho_formulario.html",
+                avaliacao=avaliacao,
+                criterios=CRITERIOS_AVALIACAO_DESEMPENHO,
+                classificacoes=CLASSIFICACOES_AVALIACAO_DESEMPENHO,
+                recomendacoes=RECOMENDACOES_AVALIACAO_DESEMPENHO,
+                respostas=respostas,
+            )
+        except ValueError as exc:
+            conn.rollback()
+            flash(str(exc), "warning")
+            return redirect(url_for("main.preencher_avaliacao_desempenho", avaliacao_id=avaliacao_id))
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cursor.close()
+            conn.close()

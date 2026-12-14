@@ -301,6 +301,42 @@
             </section>
         {% endif %}
 
+        {% if session.get('gestor_rh') or session.get('pode_ser_lider_avaliacao') or is_admin %}
+            {% set endpoints_avaliacao_desempenho = [
+                'main.ciclos_avaliacao_desempenho',
+                'main.novo_ciclo_avaliacao_desempenho',
+                'main.detalhar_ciclo_avaliacao_desempenho',
+                'main.minhas_avaliacoes_desempenho',
+                'main.preencher_avaliacao_desempenho'
+            ] %}
+            <section class="sidebar-module" data-search-label="recursos humanos avaliação desempenho ciclos minhas avaliações">
+                <button class="sidebar-module-toggle {% if request.endpoint in endpoints_avaliacao_desempenho %}active{% endif %}"
+                        type="button" data-bs-toggle="collapse"
+                        data-bs-target="#menuRecursosHumanos"
+                        aria-expanded="{{ 'true' if request.endpoint in endpoints_avaliacao_desempenho else 'false' }}"
+                        aria-controls="menuRecursosHumanos" title="Recursos Humanos">
+                    <i class="bi bi-person-badge"></i>
+                    <span class="sidebar-label">Recursos Humanos</span>
+                    <i class="bi bi-chevron-down sidebar-chevron"></i>
+                </button>
+                <div class="collapse sidebar-submenu {% if request.endpoint in endpoints_avaliacao_desempenho %}show{% endif %}"
+                     id="menuRecursosHumanos" data-bs-parent="#sidebarMenuAccordion">
+                    {% if session.get('gestor_rh') or is_admin %}
+                    <a href="{{ url_for('main.ciclos_avaliacao_desempenho') }}"
+                       class="sidebar-link {% if request.endpoint in ['main.ciclos_avaliacao_desempenho','main.novo_ciclo_avaliacao_desempenho','main.detalhar_ciclo_avaliacao_desempenho'] %}active{% endif %}">
+                        <i class="bi bi-calendar-range"></i><span>Ciclos de avaliação</span>
+                    </a>
+                    {% endif %}
+                    {% if session.get('pode_ser_lider_avaliacao') or is_admin %}
+                    <a href="{{ url_for('main.minhas_avaliacoes_desempenho') }}"
+                       class="sidebar-link {% if request.endpoint in ['main.minhas_avaliacoes_desempenho','main.preencher_avaliacao_desempenho'] %}active{% endif %}">
+                        <i class="bi bi-clipboard-check"></i><span>Minhas avaliações</span>
+                    </a>
+                    {% endif %}
+                </div>
+            </section>
+        {% endif %}
+
         {% if session.get('acesso_procedimentos') or is_admin %}
             {% set endpoints_procedimentos = [
                 'main.listar_procedimentos',

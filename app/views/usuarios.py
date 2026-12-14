@@ -1584,6 +1584,10 @@ def register_usuarios_routes(blueprint):
         if request.method == 'POST':
             perfil = request.form.get('perfil')
             gestor_ssma = 1 if request.form.get('gestor_ssma') else 0
+            gestor_rh = 1 if request.form.get('gestor_rh') else 0
+            pode_ser_lider_avaliacao = (
+                1 if request.form.get('pode_ser_lider_avaliacao') else 0
+            )
 
             acesso_plano_acao = 1 if request.form.get('acesso_plano_acao') else 0
             acesso_ssma = 1 if request.form.get('acesso_ssma') else 0
@@ -1633,7 +1637,9 @@ def register_usuarios_routes(blueprint):
                     gestor_ssma = %s,
                     acesso_observacao_comportamental = %s,
                     acesso_desvios = %s,
-                    pode_direcionar_desvios = %s
+                    pode_direcionar_desvios = %s,
+                    gestor_rh = %s,
+                    pode_ser_lider_avaliacao = %s
                 WHERE id = %s
             """, (
                 perfil,
@@ -1652,6 +1658,8 @@ def register_usuarios_routes(blueprint):
                 acesso_observacao_comportamental,
                 acesso_desvios,
                 pode_direcionar_desvios,
+                gestor_rh,
+                pode_ser_lider_avaliacao,
                 id
             ))
 

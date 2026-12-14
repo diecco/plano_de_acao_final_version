@@ -6,6 +6,7 @@ from app.views.agenda_ssma import register_agenda_ssma_routes
 from app.views.api_bi import register_api_bi_routes
 from app.views.apr import register_apr_routes
 from app.views.auditoria_padrao import register_auditoria_padrao_routes
+from app.views.avaliacao_desempenho import register_avaliacao_desempenho_routes
 from app.views.autenticacao import register_autenticacao_routes
 from app.views.centros_custos import register_centros_custos_routes
 from app.views.checklists_dinamicos import register_checklists_dinamicos_routes
@@ -56,6 +57,7 @@ register_agenda_ssma_routes(main_routes)
 register_api_bi_routes(main_routes)
 register_apr_routes(main_routes)
 register_auditoria_padrao_routes(main_routes)
+register_avaliacao_desempenho_routes(main_routes)
 register_autenticacao_routes(main_routes)
 register_centros_custos_routes(main_routes)
 register_checklists_dinamicos_routes(main_routes)

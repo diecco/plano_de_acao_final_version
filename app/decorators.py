@@ -146,6 +146,18 @@ def gestor_ssma_required(func):
     return decorated_function
 
 
+def gestor_rh_required(func):
+    @wraps(func)
+    def decorated_function(*args, **kwargs):
+        if session.get('perfil') == 'administrador' or session.get('gestor_rh', False):
+            return func(*args, **kwargs)
+
+        flash('Você não possui permissão de Gestor de RH.', 'danger')
+        return redirect(url_for('main.inicio'))
+
+    return decorated_function
+
+
 def tratar_buffer_desvios_required(func):
     @wraps(func)
     def decorated_function(*args, **kwargs):

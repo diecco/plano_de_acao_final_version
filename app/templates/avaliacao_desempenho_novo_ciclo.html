@@ -1,0 +1,11 @@
+{% extends "layout.html" %}
+{% block titulo %}Novo ciclo de avaliação{% endblock %}
+{% block conteudo %}
+<div class="page-header"><h2 class="page-title"><i class="bi bi-calendar2-plus me-2"></i>Novo ciclo de avaliação</h2></div><hr>
+<form method="post" class="card shadow-sm border-0"><div class="card-body"><div class="row g-3">
+  <div class="col-12"><label class="form-label">Nome do ciclo *</label><input class="form-control" name="nome" maxlength="150" required placeholder="Ex.: Avaliação de desempenho — 1º semestre de 2027"></div>
+  <div class="col-md-4"><label class="form-label">Início do período de referência *</label><input type="date" class="form-control" name="periodo_inicio" required></div>
+  <div class="col-md-4"><label class="form-label">Fim do período de referência *</label><input type="date" class="form-control" name="periodo_fim" required></div>
+  <div class="col-md-4"><label class="form-label">Prazo para conclusão *</label><input type="date" class="form-control" name="prazo" required></div>
+</div><div class="d-flex justify-content-between mt-4"><a class="btn btn-cinza" href="{{ url_for('main.ciclos_avaliacao_desempenho') }}">Voltar</a><button class="btn btn-laranja">Abrir ciclo</button></div></div></form>
+{% endblock %}
