@@ -86,6 +86,9 @@ def register_monitoramento_aplicacao_routes(blueprint):
                        TIMESTAMPDIFF(MINUTE, s.login_em,
                            COALESCE(s.logout_em, s.ultima_atividade)) AS duracao_minutos,
                        CASE
+                           WHEN s.logout_em IS NOT NULL
+                                AND s.motivo_encerramento = 'inatividade'
+                           THEN 'Expirada'
                            WHEN s.logout_em IS NOT NULL THEN 'Encerrada'
                            WHEN s.ultima_atividade >= UTC_TIMESTAMP() - INTERVAL 5 MINUTE THEN 'Ativa'
                            WHEN s.ultima_atividade >= UTC_TIMESTAMP() - INTERVAL 30 MINUTE THEN 'Inativa'

@@ -40,6 +40,26 @@ class MonitoramentoAplicacaoTests(unittest.TestCase):
         self.assertIn("main.monitoramento_ping", layout)
         self.assertIn("document.visibilityState", layout)
         self.assertIn("session.get('usuario_id')", layout)
+        self.assertIn("ultimaInteracao", layout)
+        self.assertIn("Date.now() - ultimaInteracao > 120000", layout)
+
+    def test_timeout_closes_abandoned_sessions_after_thirty_minutes(self):
+        service = (
+            ROOT / "app" / "services" / "monitoramento_aplicacao.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn('SESSION_IDLE_TIMEOUT_MINUTES", "30"', service)
+        self.assertIn('encerrar_sessao_monitorada("inatividade")', service)
+        self.assertIn("motivo_encerramento = 'inatividade'", service)
+        self.assertIn("session.clear()", service)
+        self.assertIn("INTERVALO_LIMPEZA_SESSOES_SEGUNDOS = 300", service)
+        view = (
+            ROOT / "app" / "views" / "monitoramento_aplicacao.py"
+        ).read_text(encoding="utf-8")
+        template = (
+            ROOT / "app" / "templates" / "monitoramento_aplicacao.html"
+        ).read_text(encoding="utf-8")
+        self.assertIn("s.motivo_encerramento = 'inatividade'", view)
+        self.assertIn("item.motivo_encerramento", template)
 
     def test_dashboard_uses_brasilia_and_standard_filter_actions(self):
         view = (
