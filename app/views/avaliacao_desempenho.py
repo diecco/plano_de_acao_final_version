@@ -427,6 +427,7 @@ def register_avaliacao_desempenho_routes(blueprint):
     def preencher_avaliacao_desempenho(avaliacao_id):
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
+        avaliacao = None
         try:
             avaliacao = _obter_avaliacao(cursor, avaliacao_id)
             if not avaliacao:
@@ -512,6 +513,28 @@ def register_avaliacao_desempenho_routes(blueprint):
         except ValueError as exc:
             conn.rollback()
             flash(str(exc), "warning")
+            if request.method == "POST" and avaliacao:
+                respostas = {
+                    codigo: {
+                        "criterio_codigo": codigo,
+                        "classificacao": request.form.get(f"classificacao_{codigo}") or "",
+                        "justificativa": (
+                            request.form.get(f"justificativa_{codigo}") or ""
+                        ).strip(),
+                    }
+                    for codigo, _nome, _descricao in CRITERIOS_AVALIACAO_DESEMPENHO
+                }
+                avaliacao = dict(avaliacao)
+                avaliacao["fundamentacao"] = (
+                    request.form.get("comentarios_gerais") or ""
+                ).strip()
+                return render_template(
+                    "avaliacao_desempenho_formulario.html",
+                    avaliacao=avaliacao,
+                    criterios=CRITERIOS_AVALIACAO_DESEMPENHO,
+                    classificacoes=CLASSIFICACOES_AVALIACAO_DESEMPENHO,
+                    respostas=respostas,
+                )
             return redirect(url_for("main.preencher_avaliacao_desempenho", avaliacao_id=avaliacao_id))
         except Exception:
             conn.rollback()
