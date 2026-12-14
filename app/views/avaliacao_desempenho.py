@@ -496,7 +496,7 @@ def register_avaliacao_desempenho_routes(blueprint):
                 )
                 conn.commit()
                 flash("Avaliação salva com sucesso.", "success")
-                return redirect(url_for("main.preencher_avaliacao_desempenho", avaliacao_id=avaliacao_id))
+                return redirect(url_for("main.minhas_avaliacoes_desempenho"))
 
             cursor.execute(
                 "SELECT * FROM avaliacao_desempenho_respostas WHERE avaliacao_id=%s",
