@@ -59,11 +59,3 @@ CLASSIFICACOES_AVALIACAO_DESEMPENHO = (
 
 CLASSIFICACOES_VALIDAS = {item[0] for item in CLASSIFICACOES_AVALIACAO_DESEMPENHO}
 CLASSIFICACOES_COM_JUSTIFICATIVA = {"otimo", "ruim", "pessimo"}
-
-RECOMENDACOES_AVALIACAO_DESEMPENHO = (
-    ("manter", "Manter no quadro"),
-    ("plano_desenvolvimento", "Plano de desenvolvimento"),
-    ("avaliar_desligamento", "Avaliar possível desligamento"),
-)
-
-RECOMENDACOES_VALIDAS = {item[0] for item in RECOMENDACOES_AVALIACAO_DESEMPENHO}

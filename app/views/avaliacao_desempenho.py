@@ -8,8 +8,6 @@ from app.utils.avaliacao_desempenho_catalogo import (
     CLASSIFICACOES_COM_JUSTIFICATIVA,
     CLASSIFICACOES_VALIDAS,
     CRITERIOS_AVALIACAO_DESEMPENHO,
-    RECOMENDACOES_AVALIACAO_DESEMPENHO,
-    RECOMENDACOES_VALIDAS,
 )
 from app.utils.db import get_db_connection
 
@@ -465,13 +463,9 @@ def register_avaliacao_desempenho_routes(blueprint):
                         raise ValueError(f"Informe a justificativa do critério {nome}.")
                     respostas.append((codigo, nome, classificacao, justificativa))
 
-                recomendacao = request.form.get("recomendacao") or ""
-                fundamentacao = (request.form.get("fundamentacao") or "").strip()
-                if acao == "concluir":
-                    if recomendacao not in RECOMENDACOES_VALIDAS:
-                        raise ValueError("Informe a recomendação do supervisor.")
-                    if not fundamentacao:
-                        raise ValueError("Informe a fundamentação da recomendação.")
+                comentarios_gerais = (
+                    request.form.get("comentarios_gerais") or ""
+                ).strip()
 
                 for codigo, nome, classificacao, justificativa in respostas:
                     if not classificacao:
@@ -498,7 +492,7 @@ def register_avaliacao_desempenho_routes(blueprint):
                            concluido_em=CASE WHEN %s='concluida' THEN CURRENT_TIMESTAMP ELSE NULL END
                      WHERE id=%s
                     """,
-                    (novo_status, recomendacao or None, fundamentacao or None, novo_status, avaliacao_id),
+                    (novo_status, None, comentarios_gerais or None, novo_status, avaliacao_id),
                 )
                 conn.commit()
                 flash(
@@ -517,7 +511,6 @@ def register_avaliacao_desempenho_routes(blueprint):
                 avaliacao=avaliacao,
                 criterios=CRITERIOS_AVALIACAO_DESEMPENHO,
                 classificacoes=CLASSIFICACOES_AVALIACAO_DESEMPENHO,
-                recomendacoes=RECOMENDACOES_AVALIACAO_DESEMPENHO,
                 respostas=respostas,
             )
         except ValueError as exc:
