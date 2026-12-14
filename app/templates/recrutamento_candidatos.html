@@ -71,6 +71,7 @@
         <thead>
             <tr>
                 <th>Candidato {{ ordenar('candidato') }}</th>
+                <th class="text-center">Cadastro {{ ordenar('criado_em') }}</th>
                 <th>CPF {{ ordenar('cpf') }}</th>
                 <th>Cargo pretendido {{ ordenar('cargo') }}</th>
                 <th>Origem {{ ordenar('origem') }}</th>
@@ -100,6 +101,7 @@
                             {% endif %}
                         </small>
                     </td>
+                    <td class="text-center text-nowrap">{{ item.data_cadastro.strftime('%d/%m/%Y') if item.data_cadastro else '-' }}</td>
                     <td class="cpf">{{ item.cpf[:3] }}.{{ item.cpf[3:6] }}.{{ item.cpf[6:9] }}-{{ item.cpf[9:] }}</td>
                     <td>{{ item.cargo_pretendido }}</td>
                     <td>{{ origens.get(item.origem, item.origem) }}</td>
@@ -112,7 +114,7 @@
                     </td>
                 </tr>
             {% else %}
-                <tr><td colspan="7" class="text-center text-muted py-4">Nenhuma candidatura encontrada.</td></tr>
+                <tr><td colspan="8" class="text-center text-muted py-4">Nenhuma candidatura encontrada.</td></tr>
             {% endfor %}
         </tbody>
     </table>

@@ -51,9 +51,12 @@ class RecrutamentoModuleTests(unittest.TestCase):
 
         self.assertIn('"candidato": "c.nome"', source)
         self.assertIn('"centro_custos": "cc.codigo"', source)
+        self.assertIn("c.criado_em AS data_cadastro", source)
         self.assertIn("ORDER BY {order_clause}", source)
         self.assertIn("{% macro ordenar(campo)", candidatos)
         self.assertIn("{{ ordenar('situacao') }}", candidatos)
+        self.assertIn("{{ ordenar('criado_em') }}", candidatos)
+        self.assertIn("item.data_cadastro.strftime('%d/%m/%Y')", candidatos)
         self.assertIn("sort=sort, order=order", candidatos)
 
     def test_all_module_routes_require_exclusive_permission(self):

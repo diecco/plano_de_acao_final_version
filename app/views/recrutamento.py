@@ -179,7 +179,7 @@ def register_recrutamento_routes(blueprint):
             "origem": "ca.origem",
             "centro_custos": "cc.codigo",
             "situacao": "ca.status",
-            "criado_em": "ca.criado_em",
+            "criado_em": "c.criado_em",
         }
         if sort not in colunas_ordenacao:
             sort = "criado_em"
@@ -232,6 +232,7 @@ def register_recrutamento_routes(blueprint):
                     c.cpf,
                     c.telefone,
                     c.telefone_alternativo,
+                    c.criado_em AS data_cadastro,
                     ca.cargo_pretendido,
                     ca.origem,
                     ca.status,
