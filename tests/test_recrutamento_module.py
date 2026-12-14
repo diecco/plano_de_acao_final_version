@@ -41,6 +41,21 @@ class RecrutamentoModuleTests(unittest.TestCase):
         self.assertIn("Exibindo página", candidatos)
         self.assertIn("Exibindo página", avaliacoes)
 
+    def test_candidate_list_supports_server_side_sorting(self):
+        source = (ROOT / "app" / "views" / "recrutamento.py").read_text(
+            encoding="utf-8"
+        )
+        candidatos = (
+            ROOT / "app" / "templates" / "recrutamento_candidatos.html"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn('"candidato": "c.nome"', source)
+        self.assertIn('"centro_custos": "cc.codigo"', source)
+        self.assertIn("ORDER BY {order_clause}", source)
+        self.assertIn("{% macro ordenar(campo)", candidatos)
+        self.assertIn("{{ ordenar('situacao') }}", candidatos)
+        self.assertIn("sort=sort, order=order", candidatos)
+
     def test_all_module_routes_require_exclusive_permission(self):
         source = (ROOT / "app" / "views" / "recrutamento.py").read_text(
             encoding="utf-8"

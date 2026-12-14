@@ -170,6 +170,22 @@ def register_recrutamento_routes(blueprint):
     def recrutamento_candidatos():
         busca = (request.args.get("busca") or "").strip()
         status = (request.args.get("status") or "").strip()
+        sort = (request.args.get("sort") or "criado_em").strip()
+        order = (request.args.get("order") or "desc").strip().lower()
+        colunas_ordenacao = {
+            "candidato": "c.nome",
+            "cpf": "c.cpf",
+            "cargo": "ca.cargo_pretendido",
+            "origem": "ca.origem",
+            "centro_custos": "cc.codigo",
+            "situacao": "ca.status",
+            "criado_em": "ca.criado_em",
+        }
+        if sort not in colunas_ordenacao:
+            sort = "criado_em"
+        if order not in ("asc", "desc"):
+            order = "desc"
+        order_clause = f"{colunas_ordenacao[sort]} {order.upper()}, ca.id DESC"
         page = request.args.get("page", 1, type=int)
         per_page = 30
         if page < 1:
@@ -227,7 +243,7 @@ def register_recrutamento_routes(blueprint):
                 JOIN centros_custos cc ON cc.id = ca.centro_custos_id
                 JOIN usuarios u ON u.id = ca.responsavel_rh_id
                 WHERE {where_clause}
-                ORDER BY ca.criado_em DESC
+                ORDER BY {order_clause}
                 LIMIT %s OFFSET %s
             """, tuple(parametros + [per_page, offset]))
             candidaturas = cursor.fetchall()
@@ -242,6 +258,8 @@ def register_recrutamento_routes(blueprint):
             status_candidatura=STATUS_CANDIDATURA,
             busca=busca,
             status=status,
+            sort=sort,
+            order=order,
             page=page,
             per_page=per_page,
             total_registros=total_registros,
