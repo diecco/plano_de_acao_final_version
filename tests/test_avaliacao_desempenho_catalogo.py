@@ -35,5 +35,20 @@ class AvaliacaoDesempenhoCatalogoTest(unittest.TestCase):
         )
         self.assertEqual({"otimo", "ruim", "pessimo"}, CLASSIFICACOES_COM_JUSTIFICATIVA)
 
+    def test_gestor_rh_esta_disponivel_no_cadastro_e_na_edicao(self):
+        raiz = Path(__file__).resolve().parents[1]
+        for template in ("usuarios.html", "editar_usuario.html"):
+            conteudo = (raiz / "app" / "templates" / template).read_text(
+                encoding="utf-8"
+            )
+            self.assertIn('name="gestor_rh"', conteudo)
+            self.assertIn("Gestor de RH?", conteudo)
+
+        usuarios_view = (raiz / "app" / "views" / "usuarios.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("request.form.get('gestor_rh') == '1'", usuarios_view)
+        self.assertIn("gestor_rh = %s", usuarios_view)
+
 if __name__ == "__main__":
     unittest.main()

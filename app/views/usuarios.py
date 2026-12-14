@@ -46,6 +46,11 @@ def register_usuarios_routes(blueprint):
                 if request.form.get('gestor_ssma') == '1'
                 else 0
             )
+            gestor_rh = (
+                1
+                if request.form.get('gestor_rh') == '1'
+                else 0
+            )
             pode_criar_agendamento_ssma = 0
 
             pode_ser_lider_ssma = (
@@ -231,6 +236,7 @@ def register_usuarios_routes(blueprint):
 
                 responsavel_revisao_padrao = 0
                 gestor_ssma = 0
+                gestor_rh = 0
                 pode_criar_agendamento_ssma = 0
                 pode_ser_lider_ssma = 0
                 pode_ser_lider_avaliacao = 0
@@ -336,6 +342,7 @@ def register_usuarios_routes(blueprint):
                         pode_ser_instrutor,
                         responsavel_revisao_padrao,
                         gestor_ssma,
+                        gestor_rh,
                         pode_criar_agendamento_ssma,
                         pode_ser_lider_ssma,
                         pode_ser_lider_avaliacao,
@@ -358,6 +365,7 @@ def register_usuarios_routes(blueprint):
                         %s, %s, %s, %s, %s, %s, %s, %s, %s,
                         1,
                         %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                        %s,
                         %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
                     )
                 """, (
@@ -375,6 +383,7 @@ def register_usuarios_routes(blueprint):
                     pode_ser_instrutor,
                     responsavel_revisao_padrao,
                     gestor_ssma,
+                    gestor_rh,
                     pode_criar_agendamento_ssma,
                     pode_ser_lider_ssma,
                     pode_ser_lider_avaliacao,
@@ -709,6 +718,11 @@ def register_usuarios_routes(blueprint):
                 ) == '1'
                 else 0
             )
+            gestor_rh = (
+                1
+                if request.form.get('gestor_rh') == '1'
+                else 0
+            )
             pode_criar_agendamento_ssma = 0
 
             pode_ser_lider_ssma = (
@@ -978,6 +992,7 @@ def register_usuarios_routes(blueprint):
 
                 responsavel_revisao_padrao = 0
                 gestor_ssma = 0
+                gestor_rh = 0
                 pode_criar_agendamento_ssma = 0
                 pode_ser_lider_ssma = 0
                 pode_ser_lider_avaliacao = 0
@@ -1080,6 +1095,7 @@ def register_usuarios_routes(blueprint):
                             pode_ser_instrutor = %s,
                             responsavel_revisao_padrao = %s,
                             gestor_ssma = %s,
+                            gestor_rh = %s,
                             pode_criar_agendamento_ssma = %s,
                             pode_ser_lider_ssma = %s,
                             pode_ser_lider_avaliacao = %s,
@@ -1114,6 +1130,7 @@ def register_usuarios_routes(blueprint):
                         pode_ser_instrutor,
                         responsavel_revisao_padrao,
                         gestor_ssma,
+                        gestor_rh,
                         pode_criar_agendamento_ssma,
                         pode_ser_lider_ssma,
                         pode_ser_lider_avaliacao,
@@ -1152,6 +1169,7 @@ def register_usuarios_routes(blueprint):
                             pode_ser_instrutor = %s,
                             responsavel_revisao_padrao = %s,
                             gestor_ssma = %s,
+                            gestor_rh = %s,
                             pode_criar_agendamento_ssma = %s,
                             pode_ser_lider_ssma = %s,
                             pode_ser_lider_avaliacao = %s,
@@ -1185,6 +1203,7 @@ def register_usuarios_routes(blueprint):
                         pode_ser_instrutor,
                         responsavel_revisao_padrao,
                         gestor_ssma,
+                        gestor_rh,
                         pode_criar_agendamento_ssma,
                         pode_ser_lider_ssma,
                         pode_ser_lider_avaliacao,
