@@ -372,6 +372,7 @@ def register_avaliacao_desempenho_routes(blueprint):
             cursor.execute(
                 f"""
                 SELECT av.*, c.nome ciclo_nome, c.prazo, c.periodo_inicio, c.periodo_fim,
+                       c.status ciclo_status,
                        avaliado.nome avaliado_nome, avaliado.matricula avaliado_matricula
                   FROM avaliacoes_desempenho av
                   JOIN avaliacao_desempenho_ciclos c ON c.id=av.ciclo_id
@@ -446,11 +447,16 @@ def register_avaliacao_desempenho_routes(blueprint):
                 flash("Esta avaliação não foi atribuída ao seu usuário.", "danger")
                 return redirect(url_for("main.minhas_avaliacoes_desempenho"))
 
+            pode_editar = (
+                avaliacao["ciclo_status"] == "aberto"
+                and avaliacao["prazo"] >= date.today()
+            )
+
             if request.method == "POST":
-                if avaliacao["status"] == "concluida":
-                    raise ValueError("Uma avaliação concluída não pode ser alterada.")
                 if avaliacao["ciclo_status"] != "aberto":
                     raise ValueError("O ciclo não está aberto para preenchimento.")
+                if avaliacao["prazo"] < date.today():
+                    raise ValueError("O prazo desta avaliação foi encerrado e ela não pode mais ser alterada.")
                 respostas = []
                 for codigo, nome, _descricao in CRITERIOS_AVALIACAO_DESEMPENHO:
                     classificacao = request.form.get(f"classificacao_{codigo}") or ""
@@ -509,6 +515,7 @@ def register_avaliacao_desempenho_routes(blueprint):
                 criterios=CRITERIOS_AVALIACAO_DESEMPENHO,
                 classificacoes=CLASSIFICACOES_AVALIACAO_DESEMPENHO,
                 respostas=respostas,
+                pode_editar=pode_editar,
             )
         except ValueError as exc:
             conn.rollback()
@@ -534,6 +541,7 @@ def register_avaliacao_desempenho_routes(blueprint):
                     criterios=CRITERIOS_AVALIACAO_DESEMPENHO,
                     classificacoes=CLASSIFICACOES_AVALIACAO_DESEMPENHO,
                     respostas=respostas,
+                    pode_editar=pode_editar,
                 )
             return redirect(url_for("main.preencher_avaliacao_desempenho", avaliacao_id=avaliacao_id))
         except Exception:
