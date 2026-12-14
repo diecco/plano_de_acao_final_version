@@ -1,5 +1,11 @@
 {% extends "layout.html" %}
 {% block titulo %}Avaliação de Desempenho{% endblock %}
+{% macro ordenar(campo) -%}
+<span class="btn-group btn-group-sm">
+  <a class="btn btn-link p-0 px-1 text-muted" title="Ordenar crescente" href="{{ url_for('main.ciclos_avaliacao_desempenho',status=status,sort=campo,order='asc') }}"><i class="bi bi-caret-up-fill"></i></a>
+  <a class="btn btn-link p-0 px-1 text-muted" title="Ordenar decrescente" href="{{ url_for('main.ciclos_avaliacao_desempenho',status=status,sort=campo,order='desc') }}"><i class="bi bi-caret-down-fill"></i></a>
+</span>
+{%- endmacro %}
 {% block conteudo %}
 <div class="page-header"><h2 class="page-title"><i class="bi bi-person-lines-fill me-2"></i>Avaliação de Desempenho</h2></div><hr>
 <form class="card shadow-sm border-0 mb-4">
@@ -11,7 +17,14 @@
 <div class="row g-3 mb-4 text-center">
   {% for titulo, valor in [('Ciclos',indicadores.ciclos),('Avaliações',indicadores.avaliacoes),('Concluídas',indicadores.concluidas),('Pendentes',indicadores.pendentes)] %}<div class="col-md-3"><div class="card shadow-sm border-0 h-100"><div class="card-body"><small>{{ titulo }}</small><div class="fs-3 fw-bold">{{ valor }}</div></div></div></div>{% endfor %}
 </div>
-<div class="card shadow-sm border-0"><div class="card-body"><div class="table-responsive"><table class="table table-bordered align-middle mb-0"><thead><tr><th>Ciclo</th><th>Período</th><th>Prazo</th><th class="text-center">Avaliações</th><th class="text-center">Progresso</th><th class="text-center">Situação</th><th class="text-center">Ações</th></tr></thead><tbody>
+<div class="card shadow-sm border-0"><div class="card-body"><div class="table-responsive"><table class="table table-bordered align-middle mb-0"><thead><tr>
+<th><div class="d-flex justify-content-between align-items-center"><span>Ciclo</span>{{ ordenar('nome') }}</div></th>
+<th><div class="d-flex justify-content-between align-items-center"><span>Período</span>{{ ordenar('periodo') }}</div></th>
+<th><div class="d-flex justify-content-between align-items-center"><span>Prazo</span>{{ ordenar('prazo') }}</div></th>
+<th><div class="d-flex justify-content-between align-items-center"><span>Avaliações</span>{{ ordenar('total') }}</div></th>
+<th><div class="d-flex justify-content-between align-items-center"><span>Progresso</span>{{ ordenar('progresso') }}</div></th>
+<th><div class="d-flex justify-content-between align-items-center"><span>Situação</span>{{ ordenar('status') }}</div></th>
+<th class="text-center">Ações</th></tr></thead><tbody>
 {% for ciclo in ciclos %}<tr><td><strong>{{ ciclo.nome }}</strong></td><td>{{ ciclo.periodo_inicio.strftime('%d/%m/%Y') }} a {{ ciclo.periodo_fim.strftime('%d/%m/%Y') }}</td><td>{{ ciclo.prazo.strftime('%d/%m/%Y') }}</td><td class="text-center">{{ ciclo.total_avaliacoes or 0 }}</td><td class="text-center">{{ ciclo.concluidas or 0 }} de {{ ciclo.total_avaliacoes or 0 }}</td><td class="text-center"><span class="badge {{ 'bg-success' if ciclo.status=='aberto' else 'bg-secondary' }}">{{ ciclo.status|title }}</span></td><td class="text-center"><a class="btn-acao-icon" href="{{ url_for('main.detalhar_ciclo_avaliacao_desempenho',ciclo_id=ciclo.id) }}" title="Abrir"><i class="bi bi-eye"></i></a></td></tr>{% else %}<tr><td colspan="7" class="text-center text-muted py-4">Nenhum ciclo encontrado.</td></tr>{% endfor %}
 </tbody></table></div></div></div>
 {% endblock %}
