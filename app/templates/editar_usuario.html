@@ -271,6 +271,24 @@
                 </div>
 
                 <div class="col-md-6 campo-acesso-sistema">
+                    <label for="pode_ser_lider_avaliacao" class="form-label">
+                        Pode ser selecionado como líder no cronograma de RH?
+                    </label>
+                    <select class="form-select"
+                            id="pode_ser_lider_avaliacao"
+                            name="pode_ser_lider_avaliacao">
+                        <option value="0"
+                                {% if not usuario.pode_ser_lider_avaliacao %}selected{% endif %}>
+                            Não
+                        </option>
+                        <option value="1"
+                                {% if usuario.pode_ser_lider_avaliacao %}selected{% endif %}>
+                            Sim
+                        </option>
+                    </select>
+                </div>
+
+                <div class="col-md-6 campo-acesso-sistema">
                     <label for="perfil" class="form-label">Perfil</label>
                     <select class="form-select" id="perfil" name="perfil">
                         <option value="">Selecione</option>
