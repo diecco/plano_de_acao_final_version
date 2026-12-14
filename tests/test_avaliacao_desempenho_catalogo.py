@@ -16,7 +16,6 @@ spec.loader.exec_module(catalogo)
 CLASSIFICACOES_COM_JUSTIFICATIVA = catalogo.CLASSIFICACOES_COM_JUSTIFICATIVA
 CLASSIFICACOES_VALIDAS = catalogo.CLASSIFICACOES_VALIDAS
 CRITERIOS_AVALIACAO_DESEMPENHO = catalogo.CRITERIOS_AVALIACAO_DESEMPENHO
-RECOMENDACOES_VALIDAS = catalogo.RECOMENDACOES_VALIDAS
 
 
 class AvaliacaoDesempenhoCatalogoTest(unittest.TestCase):
@@ -35,13 +34,6 @@ class AvaliacaoDesempenhoCatalogoTest(unittest.TestCase):
             CLASSIFICACOES_VALIDAS,
         )
         self.assertEqual({"otimo", "ruim", "pessimo"}, CLASSIFICACOES_COM_JUSTIFICATIVA)
-
-    def test_recomendacoes_reproduzem_a_planilha_base(self):
-        self.assertEqual(
-            {"manter", "plano_desenvolvimento", "avaliar_desligamento"},
-            RECOMENDACOES_VALIDAS,
-        )
-
 
 if __name__ == "__main__":
     unittest.main()

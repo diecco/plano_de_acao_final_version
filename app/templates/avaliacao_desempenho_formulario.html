@@ -12,6 +12,8 @@
   .matriz-avaliacao td { vertical-align: middle; }
   .matriz-avaliacao .descricao-criterio { display: block; margin-top: .2rem; color: #6c757d; font-size: .76rem; font-weight: 400; line-height: 1.25; }
   .matriz-avaliacao .form-check-input { width: 1.15rem; height: 1.15rem; cursor: pointer; }
+  .matriz-avaliacao .form-check-input:checked { background-color: #EA6A23; border-color: #EA6A23; }
+  .matriz-avaliacao .form-check-input:focus { border-color: #EA6A23; box-shadow: 0 0 0 .2rem rgba(234, 106, 35, .22); }
   .matriz-avaliacao tr.linha-selecionada td { background: #fff4ed; }
 </style>
 {% endblock %}
@@ -23,7 +25,7 @@
 {% for codigo, nome, descricao_criterio in criterios %}{% set resposta=respostas.get(codigo,{}) %}<tr class="linha-matriz {% if resposta.classificacao %}linha-selecionada{% endif %}"><td><strong>{{ loop.index }}. {{ nome }}</strong><span class="descricao-criterio">{{ descricao_criterio }}</span></td>{% for valor,rotulo,descricao in classificacoes %}<td class="text-center"><input class="form-check-input classificacao-radio" type="radio" name="classificacao_{{ codigo }}" value="{{ valor }}" aria-label="{{ nome }}: {{ rotulo }}" {% if resposta.classificacao==valor %}checked{% endif %} {% if avaliacao.status=='concluida' %}disabled{% endif %}></td>{% endfor %}<td><input class="form-control form-control-sm" name="justificativa_{{ codigo }}" value="{{ resposta.justificativa or '' }}" placeholder="Registre fatos observáveis" {% if avaliacao.status=='concluida' %}disabled{% endif %}></td></tr>{% endfor %}
 </tbody></table></div>
 </div></div>
-<div class="card shadow-sm border-0"><div class="card-body"><h5 class="text-laranja mb-3">Recomendação do supervisor</h5><div class="row g-3"><div class="col-md-4"><label class="form-label">Recomendação</label><select class="form-select" name="recomendacao" {% if avaliacao.status=='concluida' %}disabled{% endif %}><option value="">Selecione</option>{% for valor,rotulo in recomendacoes %}<option value="{{ valor }}" {% if avaliacao.recomendacao==valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}</select></div><div class="col-md-8"><label class="form-label">Fundamentação</label><textarea class="form-control" rows="3" name="fundamentacao" {% if avaliacao.status=='concluida' %}disabled{% endif %}>{{ avaliacao.fundamentacao or '' }}</textarea></div></div>
+<div class="card shadow-sm border-0"><div class="card-body"><h5 class="text-laranja mb-3">Comentários e observações gerais</h5><textarea class="form-control" rows="3" name="comentarios_gerais" placeholder="Registre informações complementares sobre a avaliação" {% if avaliacao.status=='concluida' %}disabled{% endif %}>{{ avaliacao.fundamentacao or '' }}</textarea>
 <div class="d-flex justify-content-between mt-4"><a class="btn btn-cinza" href="{{ url_for('main.minhas_avaliacoes_desempenho') }}">Voltar</a>{% if avaliacao.status!='concluida' %}<div class="d-flex gap-2"><button class="btn btn-cinza" name="acao" value="salvar">Salvar rascunho</button><button class="btn btn-laranja" name="acao" value="concluir" onclick="return confirm('Concluir e bloquear esta avaliação?')">Concluir avaliação</button></div>{% endif %}</div>
 </div></div></form>
 {% endblock %}
