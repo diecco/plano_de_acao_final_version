@@ -26,7 +26,7 @@
 </tbody></table></div>
 </div></div>
 <div class="card shadow-sm border-0"><div class="card-body"><h5 class="text-laranja mb-3">Comentários e observações gerais</h5><textarea class="form-control" rows="3" name="comentarios_gerais" placeholder="Registre informações complementares sobre a avaliação" {% if avaliacao.status=='concluida' %}disabled{% endif %}>{{ avaliacao.fundamentacao or '' }}</textarea>
-<div class="d-flex justify-content-between mt-4"><a class="btn btn-cinza" href="{{ url_for('main.minhas_avaliacoes_desempenho') }}">Voltar</a>{% if avaliacao.status!='concluida' %}<div class="d-flex gap-2"><button class="btn btn-cinza" name="acao" value="salvar">Salvar rascunho</button><button class="btn btn-laranja" name="acao" value="concluir" onclick="return confirm('Concluir e bloquear esta avaliação?')">Concluir avaliação</button></div>{% endif %}</div>
+<div class="d-flex justify-content-between mt-4"><a class="btn btn-cinza" href="{{ url_for('main.minhas_avaliacoes_desempenho') }}">Voltar</a>{% if avaliacao.status!='concluida' %}<button class="btn btn-laranja" type="submit">Salvar</button>{% endif %}</div>
 </div></div></form>
 {% endblock %}
 {% block extra_js %}<script>(()=>{document.querySelectorAll('.classificacao-radio').forEach(radio=>radio.addEventListener('change',()=>{radio.closest('tr').classList.add('linha-selecionada')}))})();</script>{% endblock %}
