@@ -334,11 +334,43 @@ def register_avaliacao_desempenho_routes(blueprint):
         if not (session.get("pode_ser_lider_avaliacao") or session.get("perfil") == "administrador"):
             flash("Seu usuário não está habilitado como líder avaliador.", "danger")
             return redirect(url_for("main.inicio"))
+        filtros = {
+            "status": (request.args.get("status") or "").strip(),
+            "ciclo_id": request.args.get("ciclo_id", type=int),
+            "colaborador": (request.args.get("colaborador") or "").strip(),
+            "sort": request.args.get("sort", "prazo"),
+            "order": request.args.get("order", "asc"),
+        }
+        colunas_ordenacao = {
+            "ciclo": "c.nome",
+            "colaborador": "avaliado.nome",
+            "periodo": "c.periodo_inicio",
+            "prazo": "c.prazo",
+            "status": "av.status",
+        }
+        filtros["sort"] = filtros["sort"] if filtros["sort"] in colunas_ordenacao else "prazo"
+        filtros["order"] = filtros["order"] if filtros["order"] in {"asc", "desc"} else "asc"
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
         try:
-            filtro_usuario = "" if session.get("perfil") == "administrador" else "WHERE av.avaliador_id=%s"
-            params = () if not filtro_usuario else (session["usuario_id"],)
+            where = []
+            params = []
+            if session.get("perfil") != "administrador":
+                where.append("av.avaliador_id=%s")
+                params.append(session["usuario_id"])
+            if filtros["status"] == "vencida":
+                where.append("av.status <> 'concluida' AND c.prazo < CURDATE()")
+            elif filtros["status"] in {"pendente", "em_andamento", "concluida"}:
+                where.append("av.status=%s")
+                params.append(filtros["status"])
+            if filtros["ciclo_id"]:
+                where.append("av.ciclo_id=%s")
+                params.append(filtros["ciclo_id"])
+            if filtros["colaborador"]:
+                where.append("(avaliado.nome LIKE %s OR avaliado.matricula LIKE %s)")
+                termo = f"%{filtros['colaborador']}%"
+                params.extend([termo, termo])
+            clausula_where = "WHERE " + " AND ".join(where) if where else ""
             cursor.execute(
                 f"""
                 SELECT av.*, c.nome ciclo_nome, c.prazo, c.periodo_inicio, c.periodo_fim,
@@ -346,15 +378,34 @@ def register_avaliacao_desempenho_routes(blueprint):
                   FROM avaliacoes_desempenho av
                   JOIN avaliacao_desempenho_ciclos c ON c.id=av.ciclo_id
                   JOIN usuarios avaliado ON avaliado.id=av.avaliado_id
-                 {filtro_usuario}
-                 ORDER BY (av.status='concluida'), c.prazo, avaliado.nome
+                 {clausula_where}
+                 ORDER BY {colunas_ordenacao[filtros['sort']]} {filtros['order'].upper()},
+                          avaliado.nome
                 """,
-                params,
+                tuple(params),
             )
             avaliacoes = cursor.fetchall()
+            params_ciclos = []
+            filtro_ciclos = ""
+            if session.get("perfil") != "administrador":
+                filtro_ciclos = "WHERE av.avaliador_id=%s"
+                params_ciclos.append(session["usuario_id"])
+            cursor.execute(
+                f"""
+                SELECT DISTINCT c.id, c.nome, c.periodo_inicio, c.periodo_fim
+                  FROM avaliacao_desempenho_ciclos c
+                  JOIN avaliacoes_desempenho av ON av.ciclo_id=c.id
+                 {filtro_ciclos}
+                 ORDER BY c.periodo_inicio DESC, c.nome
+                """,
+                tuple(params_ciclos),
+            )
+            ciclos = cursor.fetchall()
             return render_template(
                 "avaliacao_desempenho_minhas.html",
                 avaliacoes=avaliacoes,
+                ciclos=ciclos,
+                filtros=filtros,
                 today=date.today(),
             )
         finally:
