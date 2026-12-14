@@ -5,12 +5,25 @@ import time
 import uuid
 from datetime import datetime
 
-from flask import current_app, g, request, session
+from flask import current_app, flash, g, jsonify, redirect, request, session, url_for
 
 from app.utils.db import get_db_connection
 
 
 INTERVALO_ATIVIDADE_SEGUNDOS = 45
+
+
+def _tempo_limite_inatividade_segundos():
+    try:
+        minutos = int(os.getenv("SESSION_IDLE_TIMEOUT_MINUTES", "30"))
+    except (TypeError, ValueError):
+        minutos = 30
+    return max(minutos * 60, 60)
+
+
+TEMPO_LIMITE_INATIVIDADE_SEGUNDOS = _tempo_limite_inatividade_segundos()
+INTERVALO_LIMPEZA_SESSOES_SEGUNDOS = 300
+_ultima_limpeza_sessoes = 0
 
 
 def _ip_cliente():
@@ -71,6 +84,8 @@ def _executar_seguro(operacao):
 
 
 def iniciar_sessao_monitorada(usuario_id):
+    agora = int(time.time())
+    session["sessao_ultima_atividade"] = agora
     token = secrets.token_hex(32)
     user_agent = request.headers.get("User-Agent", "")[:500]
     dispositivo, navegador, sistema = _identificar_cliente(user_agent)
@@ -90,7 +105,7 @@ def iniciar_sessao_monitorada(usuario_id):
 
     if _executar_seguro(operacao):
         session["monitor_token"] = token
-        session["monitor_ultimo_ping"] = int(time.time())
+        session["monitor_ultimo_ping"] = agora
 
 
 def encerrar_sessao_monitorada(motivo="logout"):
@@ -99,11 +114,55 @@ def encerrar_sessao_monitorada(motivo="logout"):
         return
 
     def operacao(cursor):
-        cursor.execute("""
+        if motivo == "inatividade":
+            cursor.execute(f"""
+                UPDATE aplicacao_sessoes
+                SET logout_em = COALESCE(
+                        logout_em,
+                        DATE_ADD(
+                            ultima_atividade,
+                            INTERVAL {TEMPO_LIMITE_INATIVIDADE_SEGUNDOS} SECOND
+                        )
+                    ),
+                    motivo_encerramento = %s
+                WHERE token_sessao = %s
+            """, (motivo, token))
+        else:
+            cursor.execute("""
+                UPDATE aplicacao_sessoes
+                SET logout_em = COALESCE(logout_em, UTC_TIMESTAMP()),
+                    motivo_encerramento = %s
+                WHERE token_sessao = %s
+            """, (motivo, token))
+
+    _executar_seguro(operacao)
+
+
+def encerrar_sessoes_inativas(forcar=False):
+    """Fecha sessões abandonadas sem inflar sua duração no monitoramento."""
+    global _ultima_limpeza_sessoes
+    agora = int(time.time())
+    if (
+        not forcar
+        and agora - _ultima_limpeza_sessoes < INTERVALO_LIMPEZA_SESSOES_SEGUNDOS
+    ):
+        return
+    _ultima_limpeza_sessoes = agora
+
+    def operacao(cursor):
+        cursor.execute(f"""
             UPDATE aplicacao_sessoes
-            SET logout_em = COALESCE(logout_em, UTC_TIMESTAMP()), motivo_encerramento = %s
-            WHERE token_sessao = %s
-        """, (motivo, token))
+               SET logout_em = DATE_ADD(
+                       ultima_atividade,
+                       INTERVAL {TEMPO_LIMITE_INATIVIDADE_SEGUNDOS} SECOND
+                   ),
+                   motivo_encerramento = 'inatividade'
+             WHERE logout_em IS NULL
+               AND ultima_atividade < DATE_SUB(
+                       UTC_TIMESTAMP(),
+                       INTERVAL {TEMPO_LIMITE_INATIVIDADE_SEGUNDOS} SECOND
+                   )
+        """)
 
     _executar_seguro(operacao)
 
@@ -140,6 +199,7 @@ def atualizar_atividade(
     if not token or not usuario_id:
         return
     agora = int(time.time())
+    session["sessao_ultima_atividade"] = agora
     ultimo_ping = int(session.get("monitor_ultimo_ping") or 0)
     if not forcar and agora - ultimo_ping < INTERVALO_ATIVIDADE_SEGUNDOS:
         return
@@ -187,6 +247,25 @@ def registrar_monitoramento_aplicacao(app):
     @app.before_request
     def _iniciar_medicao():
         g.monitor_inicio = time.perf_counter()
+        encerrar_sessoes_inativas()
+        if session.get("usuario_id"):
+            agora = int(time.time())
+            ultima_atividade = int(
+                session.get("sessao_ultima_atividade") or agora
+            )
+            if agora - ultima_atividade > TEMPO_LIMITE_INATIVIDADE_SEGUNDOS:
+                encerrar_sessao_monitorada("inatividade")
+                session.clear()
+                if request.is_json or request.endpoint == "main.monitoramento_ping":
+                    return jsonify({
+                        "ok": False,
+                        "mensagem": "Sessão expirada por inatividade.",
+                    }), 401
+                flash(
+                    "Sua sessão expirou após 30 minutos de inatividade.",
+                    "warning",
+                )
+                return redirect(url_for("main.login"))
         if (
             session.get("usuario_id")
             and not session.get("monitor_token")

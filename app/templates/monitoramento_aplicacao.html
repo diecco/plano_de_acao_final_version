@@ -58,7 +58,7 @@
 
 <div class="card border-0 shadow-sm mb-4"><div class="card-header bg-white"><h3 class="h5 mb-0 text-laranja">Sessões e acessos</h3></div><div class="table-responsive"><table class="table table-hover align-middle mb-0 monitor-table"><thead class="table-light"><tr><th>Status</th><th>Usuário</th><th>Centro</th><th>Login</th><th>Última atividade</th><th>Duração</th><th>Página</th><th>Dispositivo</th><th>IP</th></tr></thead><tbody>
 {% for item in sessoes %}<tr>
-    <td><span class="badge {{ 'bg-success' if item.status_sessao == 'Ativa' else 'bg-secondary' }}">{{ item.status_sessao }}</span></td>
+    <td><span class="badge {{ 'bg-success' if item.status_sessao == 'Ativa' else 'bg-secondary' }}">{{ item.status_sessao }}</span>{% if item.motivo_encerramento %}<br><small class="text-muted">{{ 'Inatividade' if item.motivo_encerramento == 'inatividade' else 'Logout' }}</small>{% endif %}</td>
     <td>{{ item.usuario_nome or 'Usuário removido' }}{% if item.matricula %}<br><small class="text-muted">{{ item.matricula }}</small>{% endif %}</td><td>{{ item.centro_codigo or '—' }}</td>
     <td>{{ item.login_em.strftime('%d/%m/%Y %H:%M') }}</td><td>{{ item.ultima_atividade.strftime('%d/%m/%Y %H:%M:%S') }}</td><td>{{ item.duracao_minutos or 0 }} min</td>
     <td class="monitor-route" title="{{ item.ultima_rota or '' }}">{{ item.ultima_rota or '—' }}</td><td>{{ item.dispositivo or '—' }}<br><small class="text-muted">{{ item.navegador or '' }} / {{ item.sistema_operacional or '' }}</small></td><td>{{ item.ip_address or '—' }}</td>

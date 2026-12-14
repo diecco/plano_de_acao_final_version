@@ -11,6 +11,8 @@
 - menus **Gestão de Pessoas** e **Gestão RH** reorganizados por permissão;
 - atividade consolidada no **Meu Calendário**, exibida somente na data do prazo;
 - progresso por líder e ciclo com acesso direto às avaliações pendentes.
+- encerramento automático da sessão após 30 minutos sem interação do usuário;
+- correção das sessões abandonadas no painel de monitoramento.
 
 ## Ordem da implantação
 
@@ -46,6 +48,9 @@ podem ser configuradas no cadastro de usuários após o deploy.
    enquanto estiver dentro do prazo.
 8. Concluir a segunda avaliação e confirmar o progresso `2 de 2 concluídas`.
 9. Confirmar que um usuário sem atribuições não visualiza **Minhas avaliações**.
+10. Deixar uma sessão de teste sem interação e confirmar que, após 30 minutos,
+    o próximo acesso retorna ao login com aviso de expiração.
+11. Confirmar no monitoramento o motivo de encerramento `inatividade`.
 
 ## Reversão
 

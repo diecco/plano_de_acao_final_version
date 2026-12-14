@@ -96,14 +96,30 @@
         {% if session.get('usuario_id') %}
         <script>
             (() => {
+                let ultimaInteracao = Date.now();
+                const registrarInteracao = () => {
+                    ultimaInteracao = Date.now();
+                };
+                ['click', 'keydown', 'pointerdown', 'scroll', 'touchstart'].forEach(
+                    (evento) => document.addEventListener(
+                        evento,
+                        registrarInteracao,
+                        {passive: true}
+                    )
+                );
                 const enviarAtividade = () => {
                     if (document.visibilityState !== 'visible') return;
+                    if (Date.now() - ultimaInteracao > 120000) return;
                     fetch("{{ url_for('main.monitoramento_ping') }}", {
                         method: 'POST',
                         credentials: 'same-origin',
                         headers: {'Content-Type': 'application/json'},
                         body: JSON.stringify({rota: window.location.pathname}),
                         keepalive: true
+                    }).then((resposta) => {
+                        if (resposta.status === 401) {
+                            window.location.assign("{{ url_for('main.login') }}");
+                        }
                     }).catch(() => {});
                 };
                 window.setInterval(enviarAtividade, 60000);
