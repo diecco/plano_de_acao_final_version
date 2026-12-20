@@ -4,7 +4,7 @@ from pathlib import Path
 
 from datetime import date
 
-from app.views.pcpm_abastecimentos import TURNOS, _calcular_consumos, _decimal_br, _resolver_periodo
+from app.views.pcpm_abastecimentos import TURNOS, _calcular_consumos, _decimal_br, _limites_horimetro, _resolver_periodo
 from app.views.pcpm_equipamentos import _decimal_positivo_opcional
 
 
@@ -12,6 +12,15 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ControleDieselTest(unittest.TestCase):
+    def test_edicao_historica_usa_registros_anterior_e_posterior(self):
+        registros = [
+            {"equipamento_id": 1, "mapa_id": 10, "data_abastecimento": date(2026, 12, 1), "horimetro": 100},
+            {"equipamento_id": 1, "mapa_id": 30, "data_abastecimento": date(2026, 12, 3), "horimetro": 140},
+        ]
+        limites = _limites_horimetro(registros, date(2026, 12, 2), 20)
+        self.assertEqual(limites[1]["anterior"], Decimal("100"))
+        self.assertEqual(limites[1]["posterior"], Decimal("140"))
+
     def test_consumo_por_hora_e_classificacao_usam_historico_anterior(self):
         base = []
         for indice, (horimetro, litros) in enumerate(((100, 50), (110, 50), (120, 50), (130, 80)), 1):
@@ -103,9 +112,10 @@ class ControleDieselTest(unittest.TestCase):
         view = (ROOT / "app/views/pcpm_abastecimentos.py").read_text(encoding="utf-8")
         template = (ROOT / "app/templates/pcpm_abastecimento_novo.html").read_text(encoding="utf-8")
         self.assertIn("preencha horímetro e litros", view)
-        self.assertIn("ROW_NUMBER() OVER", view)
+        self.assertIn("_limites_horimetro", view)
         self.assertIn("primeiro < anterior", view)
         self.assertIn("segundo <= primeiro", view)
+        self.assertIn("próximo registro cronológico", view)
         self.assertIn("informe o 1º abastecimento antes de preencher o 2º", view)
         self.assertIn("AS ultimo_horimetro", view)
         self.assertIn('data-last-hour=', template)
