@@ -13,7 +13,32 @@ class RouteStructureTests(unittest.TestCase):
         }
 
     def test_total_route_contract_is_preserved(self):
-        self.assertEqual(len(self.routes), 285)
+        self.assertEqual(len(self.routes), 311)
+
+    def test_recrutamento_routes_are_registered(self):
+        expected = {
+            ("/recrutamento/candidatos", ("GET",)): "main.recrutamento_candidatos",
+            ("/recrutamento/candidatos/novo", ("GET", "POST")): "main.novo_candidato_recrutamento",
+            ("/recrutamento/curriculos/<path:nome>", ("GET",)): "main.baixar_curriculo_recrutamento",
+            ("/recrutamento/candidaturas/<int:candidatura_id>", ("GET",)): "main.detalhe_candidatura_recrutamento",
+            ("/recrutamento/candidaturas/<int:candidatura_id>/encerrar", ("POST",)): "main.encerrar_candidatura_recrutamento",
+            ("/recrutamento/candidaturas/<int:candidatura_id>/reaproveitar", ("POST",)): "main.reaproveitar_candidatura_recrutamento",
+            ("/recrutamento/candidaturas/<int:candidatura_id>/pre-cadastro-cliente", ("POST",)): "main.salvar_pre_cadastro_cliente_recrutamento",
+            ("/recrutamento/candidaturas/<int:candidatura_id>/proposta", ("POST",)): "main.salvar_proposta_recrutamento",
+            ("/recrutamento/candidaturas/<int:candidatura_id>/pre-admissao/exame", ("POST",)): "main.salvar_exame_admissional_recrutamento",
+            ("/recrutamento/candidaturas/<int:candidatura_id>/pre-admissao/documentos", ("POST",)): "main.salvar_documentos_pre_admissao_recrutamento",
+            ("/recrutamento/candidaturas/<int:candidatura_id>/pre-admissao/concluir", ("POST",)): "main.concluir_pre_admissao_recrutamento",
+            ("/recrutamento/candidaturas/<int:candidatura_id>/iniciar-selecao", ("POST",)): "main.iniciar_selecao_recrutamento",
+            ("/recrutamento/candidaturas/<int:candidatura_id>/etapas/<int:etapa_id>/atribuir", ("POST",)): "main.atribuir_etapa_recrutamento",
+            ("/recrutamento/candidaturas/<int:candidatura_id>/etapas/<int:etapa_id>/avaliar", ("POST",)): "main.avaliar_etapa_recrutamento",
+            ("/recrutamento/candidaturas/<int:candidatura_id>/etapas/<int:etapa_id>/complementar", ("POST",)): "main.complementar_parecer_recrutamento",
+            ("/recrutamento/candidaturas/<int:candidatura_id>/decidir", ("POST",)): "main.decidir_candidatura_recrutamento",
+            ("/recrutamento/minhas-avaliacoes", ("GET",)): "main.minhas_avaliacoes_recrutamento",
+            ("/recrutamento/minhas-avaliacoes/<int:etapa_id>", ("GET",)): "main.detalhe_minha_avaliacao_recrutamento",
+            ("/recrutamento/minhas-avaliacoes/<int:etapa_id>/curriculo", ("GET",)): "main.curriculo_minha_avaliacao_recrutamento",
+        }
+        for route, endpoint in expected.items():
+            self.assertEqual(self.routes.get(route), endpoint)
 
     def test_ipl_routes_are_registered(self):
         expected = {

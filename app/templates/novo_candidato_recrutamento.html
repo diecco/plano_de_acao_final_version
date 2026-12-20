@@ -1,0 +1,290 @@
+{% extends "layout.html" %}
+
+{% block titulo %}Novo candidato{% endblock %}
+
+{% block extra_css %}
+<style>
+    .candidate-form .card-body { padding:1.25rem; }
+    .form-section { border-bottom:1px solid #e5e7eb; margin-bottom:1rem; padding-bottom:1rem; }
+    .form-section:last-child { border-bottom:0; margin-bottom:0; }
+    .form-section-title { color:#f36b21; font-size:1rem; font-weight:700; margin-bottom:.75rem; }
+    .candidate-form .form-label { font-size:.88rem; margin-bottom:.3rem; }
+    .experience-header { color:#6b7280; font-size:.78rem; font-weight:700; padding:0 .65rem .35rem; text-transform:uppercase; }
+    .experience-row { align-items:end; background:#f8f9fa; border:1px solid #e5e7eb; border-radius:9px; margin:0 0 .5rem; padding:.65rem; }
+    .experience-number { align-items:center; background:#f36b21; border-radius:50%; color:#fff; display:flex; font-size:.78rem; font-weight:700; height:28px; justify-content:center; margin-bottom:.35rem; width:28px; }
+    .experience-current { align-items:center; display:flex; min-height:38px; padding-bottom:.35rem; }
+    .experience-mobile-label { display:none; }
+    @media (max-width: 767.98px) {
+        .experience-header { display:none; }
+        .experience-row { align-items:start; padding:.8rem; }
+        .experience-mobile-label { display:block; }
+        .experience-current { min-height:0; padding:.25rem 0 0; }
+    }
+</style>
+{% endblock %}
+
+{% block conteudo %}
+<div class="page-header">
+    <h2 class="page-title text-center mb-0">
+        <i class="bi bi-person-plus me-2"></i>Novo candidato
+    </h2>
+</div>
+<hr>
+
+<form method="post" enctype="multipart/form-data" class="card border-0 shadow-sm candidate-form">
+    <div class="card-body">
+        <section class="form-section">
+            <h3 class="form-section-title">Identificação e contato</h3>
+            <div class="row g-2">
+                <div class="col-12 col-md-2">
+                    <label class="form-label" for="cpf">CPF *</label>
+                    <input class="form-control" id="cpf" name="cpf" inputmode="numeric"
+                           maxlength="14" value="{{ request.form.get('cpf', '') }}" required>
+                    <div class="invalid-feedback">Informe um CPF válido.</div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label" for="nome">Nome completo *</label>
+                    <input class="form-control" id="nome" name="nome" maxlength="160"
+                           value="{{ request.form.get('nome', '') }}" required>
+                </div>
+                <div class="col-12 col-md-3">
+                    <label class="form-label" for="telefone">Telefone *</label>
+                    <input class="form-control telefone-mask" id="telefone" name="telefone"
+                           type="tel" inputmode="numeric" maxlength="15"
+                           placeholder="(00) 00000-0000"
+                           value="{{ request.form.get('telefone', '') }}" required>
+                </div>
+                <div class="col-12 col-md-3">
+                    <label class="form-label" for="telefone_alternativo">Telefone alternativo</label>
+                    <input class="form-control telefone-mask" id="telefone_alternativo"
+                           name="telefone_alternativo" type="tel" inputmode="numeric"
+                           maxlength="15" placeholder="(00) 00000-0000"
+                           value="{{ request.form.get('telefone_alternativo', '') }}">
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label" for="email">E-mail</label>
+                    <input class="form-control" type="email" id="email" name="email" maxlength="150"
+                           value="{{ request.form.get('email', '') }}">
+                </div>
+                <div class="col-12 col-md-3">
+                    <label class="form-label" for="cidade">Cidade</label>
+                    <input class="form-control" id="cidade" name="cidade" maxlength="120"
+                           value="{{ request.form.get('cidade', '') }}">
+                </div>
+                <div class="col-4 col-md-1">
+                    <label class="form-label" for="estado">UF</label>
+                    <select class="form-select" id="estado" name="estado">
+                        {% set uf_selecionada = request.form.get('estado', 'MG') %}
+                        {% for uf in ('AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO') %}
+                            <option value="{{ uf }}" {% if uf_selecionada == uf %}selected{% endif %}>{{ uf }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label" for="curriculo">Currículo</label>
+                    <input class="form-control" type="file" id="curriculo" name="curriculo"
+                           accept=".pdf,.doc,.docx">
+                    <div class="form-text">PDF, DOC ou DOCX.</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="form-section">
+            <h3 class="form-section-title">Candidatura inicial</h3>
+            <div class="row g-2">
+                <div class="col-12 col-md-3">
+                    <label class="form-label" for="cargo_id">Cargo pretendido *</label>
+                    <select class="form-select" id="cargo_id" name="cargo_id" required>
+                        <option value="">Selecione</option>
+                        {% for cargo in cargos %}<option value="{{ cargo.id }}" data-nome="{{ cargo.nome }}" {% if request.form.get('cargo_id')|int == cargo.id %}selected{% endif %}>{{ cargo.nome }}</option>{% endfor %}
+                        <option value="outro" {% if request.form.get('cargo_id') == 'outro' %}selected{% endif %}>Outro cargo</option>
+                    </select>
+                    <input type="hidden" id="cargo_pretendido" name="cargo_pretendido" value="{{ request.form.get('cargo_pretendido', '') }}">
+                    <input class="form-control mt-2 d-none" id="cargo_pretendido_outro" maxlength="160" placeholder="Informe o cargo pretendido">
+                </div>
+                <div class="col-12 col-md-5">
+                    <label class="form-label" for="origem">Origem *</label>
+                    <select class="form-select" id="origem" name="origem" required>
+                        <option value="">Selecione</option>
+                        {% for valor, rotulo in origens.items() %}
+                            <option value="{{ valor }}" {% if request.form.get('origem') == valor %}selected{% endif %}>{{ rotulo }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label" for="detalhe_origem">Detalhe da origem</label>
+                    <input class="form-control" id="detalhe_origem" name="detalhe_origem"
+                           maxlength="255" value="{{ request.form.get('detalhe_origem', '') }}"
+                           placeholder="Nome de quem indicou ou outro detalhe">
+                </div>
+                {% if permite_escolher_centro %}
+                    <div class="col-12 col-md-7">
+                        <label class="form-label" for="centro_custos_id">Centro de custos *</label>
+                        <select class="form-select" id="centro_custos_id" name="centro_custos_id" required>
+                            <option value="">Selecione</option>
+                            {% for centro in centros_custos %}
+                                <option value="{{ centro.id }}" {% if request.form.get('centro_custos_id')|int == centro.id %}selected{% endif %}>
+                                    {{ centro.codigo }} — {{ centro.descricao }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                {% else %}
+                    <input type="hidden" name="centro_custos_id" value="{{ centro_custos_usuario }}">
+                    <div class="col-12 col-md-7">
+                        <label class="form-label">Centro de custos</label>
+                        {% for centro in centros_custos if centro.id == centro_custos_usuario %}
+                            <input class="form-control" value="{{ centro.codigo }} — {{ centro.descricao }}" disabled>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+                <div class="col-12 col-md-5">
+                    <label class="form-label" for="exige_teste_pratico">Teste prático *</label>
+                    <select class="form-select" id="exige_teste_pratico" name="exige_teste_pratico" required>
+                        <option value="" disabled {% if not request.form.get('exige_teste_pratico') %}selected{% endif %}>Selecione</option>
+                        {% for valor, rotulo in testes_praticos.items() %}
+                            <option value="{{ valor }}" {% if request.form.get('exige_teste_pratico') == valor %}selected{% endif %}>{{ rotulo }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <section class="form-section">
+            <h3 class="form-section-title">Últimas experiências profissionais</h3>
+            <div class="row experience-header g-2">
+                <div class="col-md-1"></div>
+                <div class="col-md-3">Empresa</div>
+                <div class="col-md-3">Cargo</div>
+                <div class="col-md-2">Início</div>
+                <div class="col-md-2">Fim</div>
+                <div class="col-md-1">Atual</div>
+            </div>
+            {% for ordem in range(1, 4) %}
+                <div class="row g-2 experience-row">
+                    <div class="col-12 col-md-1"><span class="experience-number">{{ ordem }}</span></div>
+                    <div class="col-12 col-md-3">
+                        <label class="form-label experience-mobile-label" for="experiencia_empresa_{{ ordem }}">Empresa</label>
+                        <input class="form-control" id="experiencia_empresa_{{ ordem }}"
+                               name="experiencia_empresa_{{ ordem }}" maxlength="160"
+                               value="{{ request.form.get('experiencia_empresa_' ~ ordem, '') }}">
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label class="form-label experience-mobile-label" for="experiencia_cargo_{{ ordem }}">Cargo</label>
+                        <input class="form-control" id="experiencia_cargo_{{ ordem }}"
+                               name="experiencia_cargo_{{ ordem }}" maxlength="160"
+                               value="{{ request.form.get('experiencia_cargo_' ~ ordem, '') }}">
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label experience-mobile-label" for="experiencia_inicio_{{ ordem }}">Início</label>
+                        <input class="form-control" type="date" id="experiencia_inicio_{{ ordem }}"
+                               name="experiencia_inicio_{{ ordem }}"
+                               value="{{ request.form.get('experiencia_inicio_' ~ ordem, '') }}">
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label experience-mobile-label" for="experiencia_fim_{{ ordem }}">Fim</label>
+                        <input class="form-control" type="date" id="experiencia_fim_{{ ordem }}"
+                               name="experiencia_fim_{{ ordem }}"
+                               value="{{ request.form.get('experiencia_fim_' ~ ordem, '') }}">
+                    </div>
+                    <div class="col-12 col-md-1 experience-current">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox"
+                                   id="experiencia_atual_{{ ordem }}"
+                                   name="experiencia_atual_{{ ordem }}" value="1"
+                                   {% if request.form.get('experiencia_atual_' ~ ordem) %}checked{% endif %}>
+                            <label class="form-check-label experience-mobile-label" for="experiencia_atual_{{ ordem }}">Emprego atual</label>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </section>
+
+        <section>
+            <label class="form-label" for="observacoes">Observações</label>
+            <textarea class="form-control" id="observacoes" name="observacoes" rows="2">{{ request.form.get('observacoes', '') }}</textarea>
+        </section>
+    </div>
+    <div class="card-footer bg-white d-flex justify-content-between gap-2 py-3">
+        <a class="btn btn-cinza" href="{{ url_for('main.recrutamento_candidatos') }}">Voltar</a>
+        <button class="btn btn-laranja" type="submit">Salvar</button>
+    </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(() => {
+    const somenteDigitos = (valor, limite) => valor.replace(/\D/g, '').slice(0, limite);
+
+    const formatarCpf = (valor) => {
+        const numeros = somenteDigitos(valor, 11);
+        return numeros
+            .replace(/^(\d{3})(\d)/, '$1.$2')
+            .replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3')
+            .replace(/\.(\d{3})(\d)/, '.$1-$2');
+    };
+
+    const formatarTelefone = (valor) => {
+        const numeros = somenteDigitos(valor, 11);
+        if (numeros.length <= 10) {
+            return numeros
+                .replace(/^(\d{2})(\d)/, '($1) $2')
+                .replace(/(\d{4})(\d)/, '$1-$2');
+        }
+        return numeros
+            .replace(/^(\d{2})(\d)/, '($1) $2')
+            .replace(/(\d{5})(\d)/, '$1-$2');
+    };
+
+    const cpf = document.getElementById('cpf');
+    const cpfValido = (valor) => {
+        const numeros = somenteDigitos(valor, 11);
+        if (numeros.length !== 11 || /^(\d)\1{10}$/.test(numeros)) return false;
+        for (let tamanho = 9; tamanho <= 10; tamanho += 1) {
+            let soma = 0;
+            for (let indice = 0; indice < tamanho; indice += 1) soma += Number(numeros[indice]) * (tamanho + 1 - indice);
+            let digito = (soma * 10) % 11;
+            if (digito === 10) digito = 0;
+            if (digito !== Number(numeros[tamanho])) return false;
+        }
+        return true;
+    };
+    const validarCpf = () => {
+        const completo = somenteDigitos(cpf.value, 11).length === 11;
+        cpf.setCustomValidity(!completo || cpfValido(cpf.value) ? '' : 'Informe um CPF válido.');
+        cpf.classList.toggle('is-invalid', completo && !cpfValido(cpf.value));
+        cpf.classList.toggle('is-valid', completo && cpfValido(cpf.value));
+    };
+    cpf.addEventListener('input', () => { cpf.value = formatarCpf(cpf.value); validarCpf(); });
+    cpf.addEventListener('blur', validarCpf);
+    cpf.value = formatarCpf(cpf.value);
+    validarCpf();
+
+    const cargoId = document.getElementById('cargo_id');
+    const cargoPretendido = document.getElementById('cargo_pretendido');
+    const cargoOutro = document.getElementById('cargo_pretendido_outro');
+    const atualizarCargo = () => {
+        const outro = cargoId.value === 'outro';
+        cargoOutro.classList.toggle('d-none', !outro);
+        cargoOutro.required = outro;
+        if (outro) {
+            cargoOutro.value = cargoPretendido.value;
+        } else {
+            cargoPretendido.value = cargoId.selectedOptions[0]?.dataset.nome || '';
+            cargoOutro.value = '';
+        }
+    };
+    cargoOutro.addEventListener('input', () => { cargoPretendido.value = cargoOutro.value; });
+    cargoId.addEventListener('change', atualizarCargo);
+    atualizarCargo();
+
+    document.querySelectorAll('.telefone-mask').forEach((campo) => {
+        campo.addEventListener('input', () => {
+            campo.value = formatarTelefone(campo.value);
+        });
+        campo.value = formatarTelefone(campo.value);
+    });
+})();
+</script>
+{% endblock %}

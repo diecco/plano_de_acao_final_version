@@ -1,0 +1,625 @@
+{% extends "layout.html" %}
+
+{% block titulo %}Processo seletivo{% endblock %}
+
+{% block extra_css %}
+<style>
+    .etapa-card { border:1px solid #e5e7eb; border-left:4px solid #f36b21; border-radius:10px; background:#fff; padding:16px; height:100%; }
+    .etapa-numero { width:32px; height:32px; display:inline-flex; align-items:center; justify-content:center; border-radius:50%; background:#f36b21; color:#fff; font-weight:700; }
+    .etapa-meta { color:#6b7280; font-size:.86rem; }
+    .parecer-box { background:#f8f9fa; border-radius:8px; padding:12px; white-space:pre-wrap; }
+    .parecer-box.compacto { white-space:normal; }
+    .historico-item { border-left:2px solid #f36b21; padding:0 0 14px 14px; }
+    .modal-header-trackplan { background:#f36b21; color:#fff; }
+    .btn-cabecalho-acao { min-width:42px; min-height:38px; display:inline-flex; align-items:center; justify-content:center; }
+    .processo-status-card { border:1px solid #e5e7eb; border-left:4px solid #f36b21; border-radius:10px; background:#fff; }
+    .curriculo-link { color:#ea6a23; font-weight:600; text-decoration:underline; text-underline-offset:2px; }
+    .curriculo-link:hover { color:#c95718; }
+</style>
+{% endblock %}
+
+{% block conteudo %}
+<div class="page-header">
+    <h2 class="page-title text-center mb-0 flex-grow-1">
+        <i class="bi bi-person-check me-2"></i>Processo seletivo
+    </h2>
+</div>
+<hr>
+
+{% if candidatura_encerrada and candidatura.status in ('desistente', 'encerrado') %}
+<div class="alert alert-secondary d-flex align-items-center gap-2 mb-4">
+    <i class="bi bi-lock-fill"></i>
+    <span><strong>{{ status_candidatura[candidatura.status] }}.</strong> O histórico foi preservado e o processo não aceita novas alterações.</span>
+</div>
+{% endif %}
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white">
+        <h5 class="mb-0"><i class="bi bi-person-vcard me-2"></i>Dados do candidato</h5>
+    </div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-4"><small class="text-muted d-block">Nome</small><strong>{{ candidatura.nome }}</strong></div>
+            <div class="col-md-3"><small class="text-muted d-block">CPF</small>{{ candidatura.cpf[:3] }}.{{ candidatura.cpf[3:6] }}.{{ candidatura.cpf[6:9] }}-{{ candidatura.cpf[9:] }}</div>
+            <div class="col-md-5"><small class="text-muted d-block">Cargo pretendido</small>{{ candidatura.cargo_pretendido }}</div>
+            <div class="col-md-2"><small class="text-muted d-block">Telefone</small>{% if candidatura.telefone|length == 11 %}({{ candidatura.telefone[:2] }}) {{ candidatura.telefone[2:7] }}-{{ candidatura.telefone[7:] }}{% else %}({{ candidatura.telefone[:2] }}) {{ candidatura.telefone[2:6] }}-{{ candidatura.telefone[6:] }}{% endif %}</div>
+            <div class="col-md-3"><small class="text-muted d-block">E-mail</small>{{ candidatura.email or '-' }}</div>
+            <div class="col-md-2"><small class="text-muted d-block">Origem</small>{{ origens.get(candidatura.origem, candidatura.origem) }}{% if candidatura.detalhe_origem %} · {{ candidatura.detalhe_origem }}{% endif %}</div>
+            <div class="col-md-2"><small class="text-muted d-block">Localidade</small>{{ candidatura.cidade or '-' }}{% if candidatura.estado %} / {{ candidatura.estado }}{% endif %}</div>
+            <div class="col-md-3">
+                <small class="text-muted d-block">Currículo</small>
+                {% if candidatura.curriculo_arquivo %}
+                    <a class="curriculo-link" href="{{ url_for('main.baixar_curriculo_recrutamento', nome=candidatura.curriculo_arquivo) }}" title="Baixar currículo"><i class="bi bi-paperclip me-1"></i>Arquivo anexado</a>
+                {% else %}-{% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if pode_gerenciar and (candidatura.status in ('cadastrado', 'em_triagem') or candidatura.decisao_resultado) %}
+<div class="processo-status-card shadow-sm mb-4">
+    <div class="d-flex align-items-center justify-content-between gap-3 p-3">
+        <div>
+            <small class="text-muted d-block">Situação do processo</small>
+            <strong>{{ 'Aguardando início da seleção' if candidatura.status in ('cadastrado', 'em_triagem') else status_candidatura.get(candidatura.status, candidatura.status|replace('_', ' ')|title) }}</strong>
+        </div>
+        {% if candidatura.status in ('cadastrado', 'em_triagem') %}
+            <form method="post" action="{{ url_for('main.iniciar_selecao_recrutamento', candidatura_id=candidatura.id) }}">
+                <button class="btn btn-laranja btn-cabecalho-acao" type="submit" title="Iniciar seleção"><i class="bi bi-play-fill"></i></button>
+            </form>
+        {% elif candidatura.decisao_resultado %}
+            <button class="btn btn-laranja btn-cabecalho-acao" type="button" data-bs-toggle="modal" data-bs-target="#modalReaproveitar" title="Reaproveitar candidatura"><i class="bi bi-arrow-repeat"></i></button>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+{% if candidatura.status not in ('cadastrado', 'em_triagem') %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <h4 class="mb-0"><i class="bi bi-diagram-3 me-2"></i>Etapas da seleção</h4>
+    <div class="d-flex align-items-center gap-2"><span class="badge bg-secondary">{{ etapas|length + 1 }} etapa(s)</span><button class="btn-acao-icon collapse-section-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#etapasSelecaoConteudo" aria-expanded="true" title="Recolher etapas"><i class="bi bi-chevron-up"></i></button></div>
+</div>
+
+<div class="collapse show" id="etapasSelecaoConteudo"><div class="row g-3 mb-4">
+    {% for etapa in etapas %}
+        <div class="col-12">
+            <div class="etapa-card">
+                <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
+                    <div class="d-flex gap-3 align-items-center">
+                        <span class="etapa-numero">{{ etapa.ordem }}</span>
+                        <div>
+                            <h5 class="mb-1">{{ etapa.nome }}</h5>
+                            <div class="etapa-meta">
+                                {{ 'Obrigatória' if etapa.obrigatoria else 'Opcional' }} ·
+                                Avaliador: {{ 'Equipe de RH' if etapa.tipo == 'entrevista_comportamental' else (etapa.avaliador_nome or 'Não definido') }}
+                                {% if etapa.data_prevista %} · Prazo: {{ etapa.data_prevista.strftime('%d/%m/%Y') }}{% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    <span class="badge bg-secondary">{{ etapa.status|replace('_', ' ')|title }}</span>
+                </div>
+
+                {% if pode_gerenciar and etapa.tipo != 'entrevista_comportamental' and etapa.status not in ('realizada', 'dispensada', 'cancelada') and not etapa.avaliador_id %}
+                    <form class="row g-2 align-items-end mt-2" method="post" action="{{ url_for('main.atribuir_etapa_recrutamento', candidatura_id=candidatura.id, etapa_id=etapa.id) }}">
+                        <div class="col-md-6">
+                            <label class="form-label" for="avaliador-{{ etapa.id }}">Avaliador</label>
+                            <select class="form-select" id="avaliador-{{ etapa.id }}" name="avaliador_id" required>
+                                <option value="">Selecione</option>
+                                {% for avaliador in avaliadores %}
+                                    <option value="{{ avaliador.id }}" {% if etapa.avaliador_id == avaliador.id %}selected{% endif %}>{{ avaliador.nome }}{% if avaliador.matricula %} · {{ avaliador.matricula }}{% endif %}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="prazo-{{ etapa.id }}">Prazo *</label>
+                            <input class="form-control" id="prazo-{{ etapa.id }}" name="data_prevista"
+                                   type="date" min="{{ hoje.isoformat() }}"
+                                   value="{{ etapa.data_prevista.strftime('%Y-%m-%d') if etapa.data_prevista else '' }}" required>
+                        </div>
+                        <div class="col-md-3 d-flex justify-content-end">
+                            <button class="btn btn-cinza" type="submit"><i class="bi bi-person-plus me-1"></i>Atribuir</button>
+                        </div>
+                    </form>
+                {% endif %}
+
+                {% if etapa.status == 'realizada' %}
+                    <div class="mt-3">
+                        <strong class="text-orange">{{ resultados.get(etapa.resultado, etapa.resultado) }}</strong>
+                        <div class="parecer-box mt-2">{{ etapa.parecer }}</div>
+                        {% if etapa.restricao %}<div class="parecer-box mt-2"><strong>Restrição:</strong> {{ etapa.restricao }}</div>{% endif %}
+                        {% for complemento in complementos_por_etapa.get(etapa.id, []) %}
+                            <div class="parecer-box mt-2"><strong>Complemento:</strong> {{ complemento.parecer }}<small class="text-muted d-block mt-2">{{ complemento.autor_nome }} · {{ complemento.criado_em.strftime('%d/%m/%Y %H:%M') }}</small></div>
+                        {% endfor %}
+                        {% if pode_gerenciar and etapa.tipo == 'entrevista_comportamental' %}
+                            <form class="mt-3" method="post" action="{{ url_for('main.complementar_parecer_recrutamento', candidatura_id=candidatura.id, etapa_id=etapa.id) }}">
+                                <label class="form-label" for="complemento-{{ etapa.id }}">Parecer complementar</label>
+                                <textarea class="form-control" id="complemento-{{ etapa.id }}" name="parecer_complementar" rows="2" required></textarea>
+                                <div class="d-flex justify-content-end mt-2"><button class="btn btn-laranja" type="submit">Registrar</button></div>
+                            </form>
+                        {% endif %}
+                    </div>
+                {% elif etapa.status in ('cancelada', 'dispensada') %}
+                    <div class="parecer-box compacto mt-3">
+                        <strong>{{ etapa.status|title }}:</strong>
+                        {{ etapa.motivo_dispensa or 'Etapa encerrada sem realização.' }}
+                    </div>
+                {% elif candidatura.status not in ('cadastrado', 'em_triagem') and ((etapa.tipo == 'entrevista_comportamental' and pode_gerenciar) or etapa.avaliador_id == session.get('usuario_id') or session.get('perfil') == 'administrador') %}
+                    <form class="mt-3" method="post" action="{{ url_for('main.avaliar_etapa_recrutamento', candidatura_id=candidatura.id, etapa_id=etapa.id) }}">
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label" for="resultado-{{ etapa.id }}">Resultado *</label>
+                                <select class="form-select resultado-etapa" id="resultado-{{ etapa.id }}" name="resultado" data-restricao="restricao-{{ etapa.id }}" required>
+                                    <option value="">Selecione</option>
+                                    {% for valor, rotulo in resultados.items() %}<option value="{{ valor }}">{{ rotulo }}</option>{% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-8">
+                                <label class="form-label" for="parecer-{{ etapa.id }}">Parecer *</label>
+                                <textarea class="form-control" id="parecer-{{ etapa.id }}" name="parecer" rows="3" required></textarea>
+                            </div>
+                            <div class="col-12 d-none" id="restricao-{{ etapa.id }}">
+                                <label class="form-label" for="texto-restricao-{{ etapa.id }}">Restrição *</label>
+                                <textarea class="form-control" id="texto-restricao-{{ etapa.id }}" name="restricao" rows="2"></textarea>
+                            </div>
+                            <div class="col-12 d-flex justify-content-end">
+                                <button class="btn btn-laranja" type="submit">Registrar</button>
+                            </div>
+                        </div>
+                    </form>
+                {% endif %}
+            </div>
+        </div>
+    {% endfor %}
+    <div class="col-12">
+        <div class="etapa-card">
+            <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
+                <div class="d-flex gap-3 align-items-center">
+                    <span class="etapa-numero">{{ etapas|length + 1 }}</span>
+                    <div>
+                        <h5 class="mb-1">Pré-cadastro cliente</h5>
+                        <div class="etapa-meta">Etapa paralela · Responsável: Equipe de RH</div>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-secondary">{{ status_validacao_cliente.get(pre_cadastro_cliente.status, pre_cadastro_cliente.status) if pre_cadastro_cliente else 'Não iniciado' }}</span>
+                    {% if pode_gerenciar and candidatura.status != 'liberado_admissao' %}
+                        <button class="btn btn-sm btn-laranja" type="button" data-bs-toggle="collapse" data-bs-target="#formPreCadastroCliente" title="{{ 'Editar pré-cadastro' if pre_cadastro_cliente else 'Registrar pré-cadastro' }}"><i class="bi {{ 'bi-pencil-square' if pre_cadastro_cliente else 'bi-plus-lg' }}"></i></button>
+                    {% endif %}
+                </div>
+            </div>
+            {% if pre_cadastro_cliente %}
+                <div class="parecer-box compacto mt-3">
+                    <strong>Cliente:</strong> {{ pre_cadastro_cliente.cliente }} <span class="text-muted mx-2">·</span> <strong>Status:</strong> {{ status_validacao_cliente.get(pre_cadastro_cliente.status, pre_cadastro_cliente.status) }}{% if pre_cadastro_cliente.observacao_operacional and pre_cadastro_cliente.observacao_operacional|string|lower != 'none' %}<br>{{ pre_cadastro_cliente.observacao_operacional }}{% endif %}
+                </div>
+            {% endif %}
+            {% if pode_gerenciar and candidatura.status != 'liberado_admissao' %}
+                <div class="collapse mt-3" id="formPreCadastroCliente">
+                <form class="row g-3 align-items-end" method="post" action="{{ url_for('main.salvar_pre_cadastro_cliente_recrutamento', candidatura_id=candidatura.id) }}">
+                    <div class="col-md-7">
+                        <label class="form-label" for="clientePreCadastro">Cliente *</label>
+                        <input class="form-control" id="clientePreCadastro" name="cliente" value="{{ pre_cadastro_cliente.cliente if pre_cadastro_cliente else 'Gerdau - Ouro Branco' }}" maxlength="160" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="statusPreCadastro">Status *</label>
+                        <select class="form-select" id="statusPreCadastro" name="status" required>
+                            {% for valor, rotulo in status_validacao_cliente.items() %}<option value="{{ valor }}" {% if (pre_cadastro_cliente.status if pre_cadastro_cliente else 'nao_iniciado') == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2 d-flex justify-content-end gap-2"><button class="btn btn-cinza" type="button" data-bs-toggle="collapse" data-bs-target="#formPreCadastroCliente">Cancelar</button><button class="btn btn-laranja" type="submit">Salvar</button></div>
+                    <div class="col-12 d-none" id="observacaoPreCadastro">
+                        <label class="form-label" for="textoPreCadastro">Motivo operacional da reprovação *</label>
+                        <textarea class="form-control" id="textoPreCadastro" name="observacao" rows="2">{{ pre_cadastro_cliente.observacao_operacional if pre_cadastro_cliente else '' }}</textarea>
+                    </div>
+                </form>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div></div>
+{% endif %}
+
+{% if etapas_concluidas %}
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white"><h5 class="mb-0"><i class="bi bi-check2-square me-2"></i>Decisão consolidada do RH</h5></div>
+    <div class="card-body">
+        {% if candidatura.decisao_resultado %}
+            <strong class="text-orange">{{ resultados.get(candidatura.decisao_resultado, candidatura.decisao_resultado) }}</strong>
+            <div class="parecer-box mt-2">{{ candidatura.decisao_parecer }}</div>
+        {% elif pode_gerenciar and not reprovacao_comportamental and (not pre_cadastro_cliente or pre_cadastro_cliente.status == 'nao_iniciado') %}
+            <div class="alert alert-secondary mb-0">
+                Inicie o pré-cadastro no cliente para liberar a decisão consolidada do RH.
+            </div>
+        {% elif pode_gerenciar %}
+            <form method="post" action="{{ url_for('main.decidir_candidatura_recrutamento', candidatura_id=candidatura.id) }}">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label" for="decisaoResultado">Decisão *</label>
+                        {% if reprovacao_comportamental or (pre_cadastro_cliente and pre_cadastro_cliente.status == 'reprovado') %}
+                            <input type="hidden" name="decisao_resultado" value="reprovado">
+                            <input class="form-control" id="decisaoResultado" value="Reprovado" disabled>
+                            <small class="text-muted">Resultado obrigatório devido à reprovação {{ 'na entrevista comportamental' if reprovacao_comportamental else 'do cliente' }}.</small>
+                        {% else %}
+                            <select class="form-select" id="decisaoResultado" name="decisao_resultado" required><option value="">Selecione</option>{% for valor, rotulo in resultados.items() %}<option value="{{ valor }}">{{ rotulo }}</option>{% endfor %}</select>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-8"><label class="form-label" for="decisaoParecer">Justificativa *</label><textarea class="form-control" id="decisaoParecer" name="decisao_parecer" rows="3" required></textarea></div>
+                    <div class="col-12 d-flex justify-content-end"><button class="btn btn-laranja" type="submit">Registrar</button></div>
+                </div>
+            </form>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+{% if candidatura.decisao_resultado in ('aprovado', 'aprovado_restricao') %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <h4 class="mb-0"><i class="bi bi-signpost-split me-2"></i>Fluxo pós-seleção</h4>
+    <button class="btn-acao-icon collapse-section-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#fluxoPosSelecaoConteudo" aria-expanded="true" title="Recolher fluxo pós-seleção"><i class="bi bi-chevron-up"></i></button>
+</div>
+<div class="collapse show" id="fluxoPosSelecaoConteudo">
+<div class="etapa-card mb-3">
+    <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
+        <div class="d-flex gap-3 align-items-center"><span class="etapa-numero">1</span><div><h5 class="mb-1">Envio da proposta</h5><div class="etapa-meta">Registro do envio formal ao candidato</div></div></div>
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-secondary">{{ 'Enviada' if proposta and proposta.enviada_em else 'Não enviada' }}</span>
+            {% if pode_gerenciar and candidatura.status != 'liberado_admissao' %}<button class="btn btn-sm {{ 'btn-cinza' if proposta and proposta.enviada_em else 'btn-laranja' }}" type="button" data-bs-toggle="collapse" data-bs-target="#formEnvioProposta" title="{{ 'Editar envio' if proposta and proposta.enviada_em else 'Registrar envio' }}"><i class="bi {{ 'bi-pencil-square' if proposta and proposta.enviada_em else 'bi-send' }}"></i></button>{% endif %}
+        </div>
+    </div>
+    {% if proposta and proposta.enviada_em %}<div class="parecer-box mt-3"><strong>Enviada em:</strong> {{ proposta.enviada_em.strftime('%d/%m/%Y') }}{% if proposta.observacoes %}<br>{{ proposta.observacoes }}{% endif %}</div>{% endif %}
+    {% if pode_gerenciar and candidatura.status != 'liberado_admissao' %}
+        <div class="collapse mt-3" id="formEnvioProposta"><form class="row g-3 align-items-end" method="post" action="{{ url_for('main.salvar_proposta_recrutamento', candidatura_id=candidatura.id) }}">
+            <input type="hidden" name="acao" value="{{ 'editar_envio' if proposta and proposta.enviada_em else 'registrar_envio' }}">
+            <div class="col-md-3"><label class="form-label" for="dataEnvioProposta">Data de envio *</label><input class="form-control" id="dataEnvioProposta" type="date" name="data_envio" max="{{ hoje.isoformat() }}" value="{{ proposta.enviada_em.strftime('%Y-%m-%d') if proposta and proposta.enviada_em else hoje.isoformat() }}" required></div>
+            <div class="col-md-7"><label class="form-label" for="observacoesProposta">Observações</label><input class="form-control" id="observacoesProposta" name="observacoes" maxlength="500" value="{{ proposta.observacoes if proposta else '' }}"></div>
+            <div class="col-md-2 d-flex justify-content-end gap-2"><button class="btn btn-cinza" type="button" data-bs-toggle="collapse" data-bs-target="#formEnvioProposta">Cancelar</button><button class="btn btn-laranja" type="submit">Salvar</button></div>
+        </form></div>
+    {% endif %}
+</div>
+
+{% if proposta and proposta.enviada_em %}
+<div class="etapa-card mb-4">
+    <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
+        <div class="d-flex gap-3 align-items-center"><span class="etapa-numero">2</span><div><h5 class="mb-1">Retorno do candidato</h5><div class="etapa-meta">Aceite ou encerramento da proposta enviada</div></div></div>
+        <div class="d-flex align-items-center gap-2"><span class="badge bg-secondary">{{ status_proposta.get(proposta.status, proposta.status) if proposta.status != 'enviada' else 'Aguardando retorno' }}</span>{% if pode_gerenciar and candidatura.status != 'liberado_admissao' and proposta.status != 'enviada' %}<button class="btn btn-sm btn-cinza" type="button" data-bs-toggle="collapse" data-bs-target="#formRetornoProposta" title="Editar retorno"><i class="bi bi-pencil-square"></i></button>{% endif %}</div>
+    </div>
+    {% if proposta.status != 'enviada' %}<div class="parecer-box mt-3"><strong>Resultado:</strong> {{ status_proposta.get(proposta.status, proposta.status) }}</div>{% endif %}
+    {% if pode_gerenciar and candidatura.status != 'liberado_admissao' %}
+        <div class="{{ 'collapse mt-3' if proposta.status != 'enviada' else 'mt-3' }}" id="formRetornoProposta"><form class="row g-3 align-items-end" method="post" action="{{ url_for('main.salvar_proposta_recrutamento', candidatura_id=candidatura.id) }}">
+            <input type="hidden" name="acao" value="registrar_retorno">
+            <div class="col-md-5"><label class="form-label" for="statusRetornoProposta">Resultado *</label><select class="form-select" id="statusRetornoProposta" name="status" required><option value="">Selecione</option>{% for valor in ('aceita', 'rejeitada', 'sem_retorno') %}<option value="{{ valor }}" {% if proposta.status == valor %}selected{% endif %}>{{ status_proposta[valor] }}</option>{% endfor %}</select></div>
+            <div class="col-md-5"><label class="form-label" for="observacoesRetorno">Observações</label><input class="form-control" id="observacoesRetorno" name="observacoes" maxlength="500" value="{{ proposta.observacoes or '' }}"></div>
+            <div class="col-md-2 d-flex justify-content-end gap-2">{% if proposta.status != 'enviada' %}<button class="btn btn-cinza" type="button" data-bs-toggle="collapse" data-bs-target="#formRetornoProposta">Cancelar</button>{% endif %}<button class="btn btn-laranja" type="submit">Registrar</button></div>
+        </form></div>
+    {% endif %}
+</div>
+{% endif %}
+{% endif %}
+
+{% if proposta and proposta.status == 'aceita' and pre_admissao %}
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white d-flex align-items-center justify-content-between gap-3">
+        <h5 class="mb-0"><i class="bi bi-clipboard2-check me-2"></i>Pré-admissão</h5>
+        <span class="badge bg-secondary">{{ 'Liberado para admissão' if pre_admissao.liberado_admissao_em else 'Em andamento' }}</span>
+    </div>
+    <div class="card-body">
+        <div class="border rounded p-3 mb-4">
+            <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
+                <div><h6 class="text-orange mb-1">Exame admissional</h6><div class="etapa-meta">Agendamento e resultado ocupacional</div></div>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-secondary">{{ status_exame_admissional.get(pre_admissao.aso_status, pre_admissao.aso_status) }}</span>
+                    {% if pode_gerenciar and not pre_admissao.liberado_admissao_em %}<button class="btn btn-sm btn-laranja" type="button" data-bs-toggle="collapse" data-bs-target="#formExameAdmissional" title="Editar exame admissional"><i class="bi bi-pencil-square"></i></button>{% endif %}
+                </div>
+            </div>
+            <div class="parecer-box compacto mt-3">
+                <strong>Status:</strong> {{ status_exame_admissional.get(pre_admissao.aso_status, pre_admissao.aso_status) }}{% if pre_admissao.aso_data_prevista %} <span class="text-muted mx-2">·</span> <strong>Data do exame:</strong> {{ pre_admissao.aso_data_prevista.strftime('%d/%m/%Y') }}{% endif %}{% if pre_admissao.aso_resultado %} <span class="text-muted mx-2">·</span> <strong>Resultado:</strong> {{ resultados_exame_admissional.get(pre_admissao.aso_resultado, pre_admissao.aso_resultado) }}{% endif %}{% if pre_admissao.observacoes and pre_admissao.observacoes|string|lower != 'none' %}<br>{{ pre_admissao.observacoes }}{% endif %}
+            </div>
+            {% if pode_gerenciar and not pre_admissao.liberado_admissao_em %}
+            <div class="collapse mt-3" id="formExameAdmissional">
+            <form class="row g-3 align-items-end" method="post" action="{{ url_for('main.salvar_exame_admissional_recrutamento', candidatura_id=candidatura.id) }}">
+                <div class="col-md-3">
+                    <label class="form-label" for="statusExame">Status *</label>
+                    <select class="form-select" id="statusExame" name="status"
+                            onchange="document.getElementById('dataExame').disabled=this.value!=='agendado'; document.getElementById('dataExame').required=this.value==='agendado'; document.getElementById('resultadoExame').disabled=this.value!=='concluido'; document.getElementById('resultadoExame').required=this.value==='concluido'; document.getElementById('observacoesExame').disabled=!['concluido','cancelado'].includes(this.value); atualizarCamposExameAdmissional(this.value);"
+                            required>
+                        {% for valor, rotulo in status_exame_admissional.items() %}<option value="{{ valor }}" {% if pre_admissao.aso_status == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2" id="blocoDataExame">
+                    <label class="form-label" for="dataExame">Data do exame *</label>
+                    <input class="form-control" id="dataExame" type="date" name="data_exame" value="{{ pre_admissao.aso_data_prevista.isoformat() if pre_admissao.aso_data_prevista else '' }}" {% if pre_admissao.aso_status != 'agendado' %}disabled{% endif %}>
+                </div>
+                <div class="col-md-2" id="blocoResultadoExame">
+                    <label class="form-label" for="resultadoExame">Resultado *</label>
+                    <select class="form-select" id="resultadoExame" name="resultado" {% if pre_admissao.aso_status != 'concluido' %}disabled{% endif %}>
+                        <option value="">Selecione</option>
+                        {% for valor, rotulo in resultados_exame_admissional.items() %}<option value="{{ valor }}" {% if pre_admissao.aso_resultado == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3"><label class="form-label" for="observacoesExame">Observações</label><input class="form-control" id="observacoesExame" name="observacoes" maxlength="500" value="{{ pre_admissao.observacoes or '' }}" {% if pre_admissao.aso_status not in ('concluido', 'cancelado') %}disabled{% endif %}></div>
+                <div class="col-md-2 d-flex justify-content-end gap-2"><button class="btn btn-cinza" type="button" data-bs-toggle="collapse" data-bs-target="#formExameAdmissional">Cancelar</button><button class="btn btn-laranja" type="submit">Salvar</button></div>
+            </form>
+            </div>
+            {% endif %}
+        </div>
+
+        <h6 class="text-orange mb-3">Documentação admissional</h6>
+        {% if documentos_admissionais %}
+            <form method="post" action="{{ url_for('main.salvar_documentos_pre_admissao_recrutamento', candidatura_id=candidatura.id) }}">
+                <div class="table-responsive">
+                    <table class="table table-bordered align-middle mb-3">
+                        <thead><tr><th>Documento</th><th style="width:240px">Status</th><th>Observações</th></tr></thead>
+                        <tbody>
+                        {% for documento in documentos_admissionais %}
+                            <tr>
+                                <td>{{ documento.nome }}{% if documento.obrigatorio %} *{% endif %}</td>
+                                <td><select class="form-select form-select-sm" name="status_{{ documento.id }}" {% if not pode_gerenciar or pre_admissao.liberado_admissao_em %}disabled{% endif %}>{% for valor, rotulo in status_documento_admissional.items() %}<option value="{{ valor }}" {% if documento.status == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}</select></td>
+                                <td><input class="form-control form-control-sm" name="observacao_{{ documento.id }}" maxlength="500" value="{{ documento.observacoes or '' }}" {% if not pode_gerenciar or pre_admissao.liberado_admissao_em %}disabled{% endif %}></td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% if pode_gerenciar and not pre_admissao.liberado_admissao_em %}<div class="d-flex justify-content-end"><button class="btn btn-laranja" type="submit">Salvar</button></div>{% endif %}
+            </form>
+        {% else %}<div class="alert alert-secondary">Nenhum tipo de documento ativo foi configurado.</div>{% endif %}
+
+        {% if pode_gerenciar and not pre_admissao.liberado_admissao_em %}
+            <hr>
+            <form class="d-flex justify-content-end" method="post" action="{{ url_for('main.concluir_pre_admissao_recrutamento', candidatura_id=candidatura.id) }}">
+                <button class="btn btn-laranja" type="submit"><i class="bi bi-check2-circle me-1"></i>Liberar para admissão</button>
+            </form>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+</div>
+
+{% if ciclos_anteriores %}
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white"><h5 class="mb-0"><i class="bi bi-layers me-2"></i>Ciclos anteriores</h5></div>
+    <div class="card-body">
+        <div class="accordion" id="ciclosAnteriores">
+            {% for ciclo in ciclos_anteriores %}
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#ciclo-{{ ciclo.id }}">
+                            Ciclo {{ ciclo.numero_ciclo }} · {{ ciclo.cargo_pretendido }} · {{ ciclo.status|replace('_', ' ')|title }}
+                        </button>
+                    </h2>
+                    <div id="ciclo-{{ ciclo.id }}" class="accordion-collapse collapse" data-bs-parent="#ciclosAnteriores">
+                        <div class="accordion-body">
+                            <p><strong>Motivo do reaproveitamento:</strong> {{ ciclo.justificativa_reaproveitamento }}</p>
+                            {% if ciclo.decisao_resultado %}
+                                <div class="parecer-box mb-3"><strong>Decisão:</strong> {{ resultados.get(ciclo.decisao_resultado, ciclo.decisao_resultado) }}<br>{{ ciclo.decisao_parecer or '' }}</div>
+                            {% endif %}
+                            {% if ciclo.pre_cadastro_status %}
+                                <div class="parecer-box mb-3">
+                                    <strong>Pré-cadastro cliente:</strong>
+                                    {{ ciclo.pre_cadastro_cliente or '-' }} ·
+                                    {{ status_validacao_cliente.get(ciclo.pre_cadastro_status, ciclo.pre_cadastro_status) }}
+                                    {% if ciclo.pre_cadastro_observacao %}<div class="mt-2">{{ ciclo.pre_cadastro_observacao }}</div>{% endif %}
+                                </div>
+                            {% endif %}
+                            {% if ciclo.proposta_status %}
+                                <div class="parecer-box mb-3">
+                                    <strong>Proposta:</strong>
+                                    {{ status_proposta.get(ciclo.proposta_status, ciclo.proposta_status) }}
+                                    {% if ciclo.proposta_enviada_em %} · Enviada em {{ ciclo.proposta_enviada_em.strftime('%d/%m/%Y') }}{% endif %}
+                                    {% if ciclo.aso_status %}
+                                        <br><strong>Exame admissional:</strong>
+                                        {{ status_exame_admissional.get(ciclo.aso_status, ciclo.aso_status) }}
+                                        {% if ciclo.aso_resultado %} · {{ resultados_exame_admissional.get(ciclo.aso_resultado, ciclo.aso_resultado) }}{% endif %}
+                                    {% endif %}
+                                    {% if ciclo.documentos_status %}<br><strong>Documentação:</strong> {{ ciclo.documentos_status|replace('_', ' ')|title }}{% endif %}
+                                </div>
+                            {% endif %}
+                            {% for etapa_anterior in etapas_ciclos.get(ciclo.id, []) %}
+                                <div class="parecer-box mb-2">
+                                    <strong>{{ etapa_anterior.nome }}</strong> · {{ resultados.get(etapa_anterior.resultado, etapa_anterior.status|replace('_', ' ')|title) }}
+                                    {% if etapa_anterior.avaliador_nome %}<small class="text-muted"> · {{ etapa_anterior.avaliador_nome }}</small>{% endif %}
+                                    {% if etapa_anterior.parecer %}<div class="mt-2">{{ etapa_anterior.parecer }}</div>{% endif %}
+                                    {% if etapa_anterior.restricao %}<div class="mt-1"><strong>Restrição:</strong> {{ etapa_anterior.restricao }}</div>{% endif %}
+                                    {% for complemento in complementos_ciclos.get(etapa_anterior.id, []) %}
+                                        <div class="mt-2"><strong>Complemento:</strong> {{ complemento.parecer }}<small class="text-muted d-block">{{ complemento.autor_nome or 'Usuário removido' }}</small></div>
+                                    {% endfor %}
+                                </div>
+                            {% endfor %}
+                            <small class="text-muted">Arquivado por {{ ciclo.arquivado_por_nome }} em {{ ciclo.arquivado_em.strftime('%d/%m/%Y %H:%M') }}</small>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white d-flex align-items-center justify-content-between">
+        <h5 class="mb-0"><i class="bi bi-clock-history me-2"></i>Histórico</h5>
+        <button class="btn-acao-icon collapse-section-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#historicoRecrutamentoConteudo" aria-expanded="true" title="Recolher histórico"><i class="bi bi-chevron-up"></i></button>
+    </div>
+    <div class="card-body collapse show" id="historicoRecrutamentoConteudo">
+        {% for item in historico %}
+            <div class="historico-item">
+                <strong>{{ item.descricao }}</strong><br>
+                <small class="text-muted">{{ item.usuario_nome }} · {{ item.criado_em.strftime('%d/%m/%Y %H:%M') if item.criado_em else '-' }}</small>
+            </div>
+        {% else %}<p class="text-muted mb-0">Nenhum evento registrado.</p>{% endfor %}
+    </div>
+</div>
+
+<div class="d-flex justify-content-start mt-3">
+    <a class="btn btn-cinza" href="{{ url_for('main.recrutamento_candidatos') }}">Voltar</a>
+</div>
+
+{% if pode_encerrar %}
+<div class="modal fade" id="modalEncerrarCandidatura" tabindex="-1" aria-labelledby="tituloEncerrarCandidatura" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header modal-header-trackplan">
+                <h5 class="modal-title" id="tituloEncerrarCandidatura"><i class="bi bi-x-circle me-2"></i>Encerrar processo</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <form method="post" action="{{ url_for('main.encerrar_candidatura_recrutamento', candidatura_id=candidatura.id) }}">
+                <div class="modal-body">
+                    <div class="alert alert-secondary">O encerramento bloqueia novas alterações, mas preserva todas as informações e o histórico já registrados.</div>
+                    <div class="mb-3">
+                        <label class="form-label" for="tipoEncerramento">Motivo do encerramento *</label>
+                        <select class="form-select" id="tipoEncerramento" name="tipo_encerramento" required>
+                            <option value="">Selecione</option>
+                            <option value="desistencia">Candidato declinou</option>
+                            <option value="cancelamento_rh">Processo cancelado pelo RH</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="justificativaEncerramento">Justificativa *</label>
+                        <textarea class="form-control" id="justificativaEncerramento" name="justificativa" rows="4" minlength="10" maxlength="1000" required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-cinza" type="button" data-bs-dismiss="modal">Voltar</button>
+                    <button class="btn btn-laranja" type="submit">Confirmar encerramento</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% if pode_gerenciar and candidatura.decisao_resultado %}
+<div class="modal fade" id="modalReaproveitar" tabindex="-1" aria-labelledby="tituloReaproveitar" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header modal-header-trackplan">
+                <h5 class="modal-title" id="tituloReaproveitar"><i class="bi bi-arrow-repeat me-2"></i>Reaproveitar candidatura</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <form method="post" action="{{ url_for('main.reaproveitar_candidatura_recrutamento', candidatura_id=candidatura.id) }}">
+                <div class="modal-body">
+                    <div class="alert alert-secondary">O ciclo atual será preservado integralmente. Marque somente as avaliações que precisam ser realizadas novamente.</div>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="novoCargoId">Cargo cadastrado</label>
+                            <select class="form-select" id="novoCargoId" name="cargo_id">
+                                <option value="">Outro cargo</option>
+                                {% for cargo in cargos %}<option value="{{ cargo.id }}" data-nome="{{ cargo.nome }}">{{ cargo.nome }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="novoCargoPretendido">Cargo da nova oportunidade *</label>
+                            <input class="form-control" id="novoCargoPretendido" name="cargo_pretendido" value="{{ candidatura.cargo_pretendido }}" maxlength="160" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="novoTestePratico">Teste prático no novo ciclo *</label>
+                            <select class="form-select" id="novoTestePratico" name="exige_teste_pratico" required>
+                                {% for valor, rotulo in {'nao_aplicavel':'Não aplicável','obrigatorio':'Obrigatório','recomendado':'Recomendado'}.items() %}
+                                    <option value="{{ valor }}" {% if candidatura.exige_teste_pratico == valor %}selected{% endif %}>{{ rotulo }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="justificativaReaproveitamento">Justificativa *</label>
+                            <textarea class="form-control" id="justificativaReaproveitamento" name="justificativa" rows="3" minlength="10" required></textarea>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label d-block">Avaliações que devem ser reabertas</label>
+                            {% for etapa in etapas %}
+                                <div class="form-check border rounded p-3 ps-5 mb-2">
+                                    <input class="form-check-input" type="checkbox" name="etapas_reabrir" value="{{ etapa.id }}" id="reabrir-{{ etapa.id }}">
+                                    <label class="form-check-label" for="reabrir-{{ etapa.id }}">
+                                        <strong>{{ etapa.nome }}</strong><br>
+                                        <small class="text-muted">Atual: {{ resultados.get(etapa.resultado, etapa.status|replace('_', ' ')|title) }}. Desmarcada, esta avaliação será mantida como válida.</small>
+                                    </label>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-cinza" type="button" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn btn-laranja" type="submit">Iniciar novo ciclo</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script>
+document.querySelectorAll('.resultado-etapa').forEach(function (select) {
+    select.addEventListener('change', function () {
+        const bloco = document.getElementById(this.dataset.restricao);
+        const campo = bloco.querySelector('textarea');
+        const exibir = this.value === 'aprovado_restricao';
+        bloco.classList.toggle('d-none', !exibir);
+        campo.required = exibir;
+        if (!exibir) campo.value = '';
+    });
+});
+const novoCargo = document.getElementById('novoCargoId');
+if (novoCargo) {
+    novoCargo.addEventListener('change', function () {
+        const opcao = this.options[this.selectedIndex];
+        if (opcao.dataset.nome) document.getElementById('novoCargoPretendido').value = opcao.dataset.nome;
+    });
+}
+const statusPreCadastro = document.getElementById('statusPreCadastro');
+if (statusPreCadastro) {
+    function atualizarObservacaoPreCadastro() {
+        const bloco = document.getElementById('observacaoPreCadastro');
+        const campo = document.getElementById('textoPreCadastro');
+        const reprovado = statusPreCadastro.value === 'reprovado';
+        bloco.classList.toggle('d-none', !reprovado);
+        campo.required = reprovado;
+        if (!reprovado) campo.value = '';
+    }
+    statusPreCadastro.addEventListener('change', atualizarObservacaoPreCadastro);
+    atualizarObservacaoPreCadastro();
+}
+const statusExame = document.getElementById('statusExame');
+function atualizarCamposExameAdmissional(status) {
+    const data = document.getElementById('dataExame');
+    const resultado = document.getElementById('resultadoExame');
+    const observacoes = document.getElementById('observacoesExame');
+    if (!data || !resultado || !observacoes) return;
+
+    const permiteData = status === 'agendado';
+    const concluido = status === 'concluido';
+    const cancelado = status === 'cancelado';
+    data.disabled = !permiteData;
+    resultado.disabled = !concluido;
+    observacoes.disabled = !(concluido || cancelado);
+    data.required = permiteData;
+    resultado.required = concluido;
+    observacoes.required = cancelado || (concluido && resultado.value === 'apto_restricao');
+}
+if (statusExame) {
+    document.getElementById('resultadoExame').addEventListener('change', function () {
+        atualizarCamposExameAdmissional(statusExame.value);
+    });
+    atualizarCamposExameAdmissional(statusExame.value);
+}
+document.querySelectorAll('.collapse-section-toggle').forEach(function (botao) {
+    const seletor = botao.getAttribute('data-bs-target');
+    const alvo = seletor ? document.querySelector(seletor) : null;
+    const icone = botao.querySelector('i');
+    if (!alvo || !icone) return;
+
+    alvo.addEventListener('shown.bs.collapse', function () {
+        icone.className = 'bi bi-chevron-up';
+        botao.setAttribute('aria-expanded', 'true');
+        botao.title = botao.title.replace('Expandir', 'Recolher');
+    });
+    alvo.addEventListener('hidden.bs.collapse', function () {
+        icone.className = 'bi bi-chevron-down';
+        botao.setAttribute('aria-expanded', 'false');
+        botao.title = botao.title.replace('Recolher', 'Expandir');
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,105 @@
+{% extends "layout.html" %}
+{% macro ordenar(campo) -%}
+<span class="btn-group btn-group-sm">
+    <a class="btn btn-link p-0 px-1 text-muted" title="Ordenar crescente" href="{{ url_for('main.minhas_avaliacoes_recrutamento', busca=filtros.busca, status=filtros.status, periodo=filtros.periodo, data_inicio=filtros.data_inicio, data_fim=filtros.data_fim, sort=campo, order='asc') }}"><i class="bi bi-caret-up-fill"></i></a>
+    <a class="btn btn-link p-0 px-1 text-muted" title="Ordenar decrescente" href="{{ url_for('main.minhas_avaliacoes_recrutamento', busca=filtros.busca, status=filtros.status, periodo=filtros.periodo, data_inicio=filtros.data_inicio, data_fim=filtros.data_fim, sort=campo, order='desc') }}"><i class="bi bi-caret-down-fill"></i></a>
+</span>
+{%- endmacro %}
+{% block titulo %}Minhas Avaliações de Candidatos{% endblock %}
+{% block conteudo %}
+<div class="page-header">
+    <h2 class="page-title text-center mb-0"><i class="bi bi-clipboard-check me-2"></i>Minhas Avaliações de Candidatos</h2>
+</div>
+<hr>
+
+<form class="card shadow-sm border-0 mb-4" method="get">
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-6 col-lg-2"><label class="form-label" for="busca">Busca</label><input class="form-control" id="busca" name="busca" value="{{ filtros.busca }}" placeholder="Candidato, cargo ou avaliação"></div>
+            <div class="col-12 col-md-6 col-lg-2"><label class="form-label" for="status">Situação</label><select class="form-select" id="status" name="status"><option value="">Todas</option>{% for valor, rotulo in status_etapa.items() %}<option value="{{ valor }}" {% if filtros.status == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}</select></div>
+            <div class="col-12 col-md-4 col-lg-2"><label class="form-label" for="periodoAvaliacoes">Período</label><select class="form-select" id="periodoAvaliacoes" name="periodo"><option value="mes_atual" {% if filtros.periodo == 'mes_atual' %}selected{% endif %}>Este mês</option><option value="mes_proximo" {% if filtros.periodo == 'mes_proximo' %}selected{% endif %}>Próximo mês</option><option value="mes_anterior" {% if filtros.periodo == 'mes_anterior' %}selected{% endif %}>Mês anterior</option><option value="personalizado" {% if filtros.periodo == 'personalizado' %}selected{% endif %}>Período personalizado</option></select></div>
+            <div class="col-12 col-md-4 col-lg-2 periodo-personalizado"><label class="form-label" for="data_inicio">Data inicial</label><input class="form-control" id="data_inicio" name="data_inicio" type="date" value="{{ filtros.data_inicio }}"></div>
+            <div class="col-12 col-md-4 col-lg-2 periodo-personalizado"><label class="form-label" for="data_fim">Data final</label><input class="form-control" id="data_fim" name="data_fim" type="date" value="{{ filtros.data_fim }}"></div>
+            <div class="col-12 col-lg-2 ms-lg-auto"><div class="d-flex justify-content-end gap-2"><button class="btn btn-laranja" type="submit" title="Filtrar"><i class="bi bi-funnel"></i></button><a class="btn btn-cinza" href="{{ url_for('main.minhas_avaliacoes_recrutamento') }}" title="Limpar filtros"><i class="bi bi-arrow-clockwise"></i></a></div></div>
+        </div>
+    </div>
+</form>
+
+<div class="row g-3 mb-4">
+    {% for titulo, valor in [('Avaliações', indicadores.total), ('Pendentes', indicadores.pendentes), ('Concluídas', indicadores.concluidas), ('Vencidas', indicadores.vencidas)] %}
+    <div class="col-6 col-xl-3"><div class="card shadow-sm border-0 h-100"><div class="card-body text-center"><small class="text-muted">{{ titulo }}</small><div class="fs-3 fw-bold">{{ valor or 0 }}</div></div></div></div>
+    {% endfor %}
+</div>
+
+<div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead><tr><th>Candidato {{ ordenar('candidato') }}</th><th>Cargo pretendido {{ ordenar('cargo') }}</th><th class="text-center">Avaliação {{ ordenar('avaliacao') }}</th><th class="text-center">Prazo {{ ordenar('prazo') }}</th><th class="text-center">Situação {{ ordenar('situacao') }}</th><th class="text-center">Ações</th></tr></thead>
+        <tbody>
+            {% for item in avaliacoes %}
+                <tr>
+                    <td><strong>{{ item.candidato_nome }}</strong><br><small class="text-muted">{% if item.telefone|length == 11 %}({{ item.telefone[:2] }}) {{ item.telefone[2:7] }}-{{ item.telefone[7:] }}{% else %}({{ item.telefone[:2] }}) {{ item.telefone[2:6] }}-{{ item.telefone[6:] }}{% endif %}</small></td>
+                    <td>{{ item.cargo_pretendido }}</td>
+                    <td class="text-center">{{ item.etapa_nome }}</td>
+                    <td class="text-center">{{ item.data_prevista.strftime('%d/%m/%Y') if item.data_prevista else '-' }}</td>
+                    <td class="text-center"><span class="badge bg-secondary">{{ resultados.get(item.resultado, status_etapa.get(item.status, item.status|replace('_', ' ')|title)) }}</span></td>
+                    {% set pode_editar = item.status not in ('cancelada', 'dispensada') and item.candidatura_status not in ('encerrado', 'desistente', 'liberado_admissao') and not item.decisao_resultado %}
+                    <td class="text-center"><a class="btn-acao-icon" href="{{ url_for('main.detalhe_minha_avaliacao_recrutamento', etapa_id=item.etapa_id) }}" title="{{ 'Editar avaliação' if pode_editar else 'Consultar' }}"><i class="bi {{ 'bi-pencil-square' if pode_editar else 'bi-eye' }}"></i></a></td>
+                </tr>
+            {% else %}<tr><td colspan="6" class="text-center text-muted py-4">Nenhuma avaliação foi atribuída a você.</td></tr>{% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% if total_paginas and total_paginas > 1 %}
+<div class="d-flex justify-content-between align-items-center mt-3 flex-wrap gap-2">
+    <div class="text-muted small">
+        Exibindo página {{ page }} de {{ total_paginas }} — {{ total_registros }} registro(s)
+    </div>
+
+    <nav aria-label="Paginação de avaliações">
+        <ul class="pagination pagination-sm mb-0">
+            <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+                <a class="page-link" href="{{ url_for('main.minhas_avaliacoes_recrutamento', page=page-1, busca=filtros.busca, status=filtros.status, periodo=filtros.periodo, data_inicio=filtros.data_inicio, data_fim=filtros.data_fim, sort=filtros.sort, order=filtros.order) }}">
+                    Anterior
+                </a>
+            </li>
+
+            {% for p in range(1, total_paginas + 1) %}
+                {% if p == 1 or p == total_paginas or (p >= page - 2 and p <= page + 2) %}
+                    <li class="page-item {% if p == page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('main.minhas_avaliacoes_recrutamento', page=p, busca=filtros.busca, status=filtros.status, periodo=filtros.periodo, data_inicio=filtros.data_inicio, data_fim=filtros.data_fim, sort=filtros.sort, order=filtros.order) }}">
+                            {{ p }}
+                        </a>
+                    </li>
+                {% elif p == page - 3 or p == page + 3 %}
+                    <li class="page-item disabled"><span class="page-link">...</span></li>
+                {% endif %}
+            {% endfor %}
+
+            <li class="page-item {% if page >= total_paginas %}disabled{% endif %}">
+                <a class="page-link" href="{{ url_for('main.minhas_avaliacoes_recrutamento', page=page+1, busca=filtros.busca, status=filtros.status, periodo=filtros.periodo, data_inicio=filtros.data_inicio, data_fim=filtros.data_fim, sort=filtros.sort, order=filtros.order) }}">
+                    Próxima
+                </a>
+            </li>
+        </ul>
+    </nav>
+</div>
+{% endif %}
+<script>
+(() => {
+    const periodo = document.getElementById('periodoAvaliacoes');
+    const grupos = document.querySelectorAll('.periodo-personalizado');
+    const atualizarPeriodo = () => {
+        const personalizado = periodo.value === 'personalizado';
+        grupos.forEach(grupo => {
+            grupo.classList.toggle('d-none', !personalizado);
+            const campo = grupo.querySelector('input');
+            campo.disabled = !personalizado;
+            campo.required = personalizado;
+        });
+    };
+    periodo.addEventListener('change', atualizarPeriodo);
+    atualizarPeriodo();
+})();
+</script>
+{% endblock %}

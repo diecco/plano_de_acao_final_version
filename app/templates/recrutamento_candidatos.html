@@ -1,0 +1,158 @@
+{% extends "layout.html" %}
+
+{% macro ordenar(campo) -%}
+<span class="btn-group btn-group-sm">
+    <a class="btn btn-link p-0 px-1 text-muted" title="Ordenar crescente"
+       href="{{ url_for('main.recrutamento_candidatos', busca=busca, status=status, sort=campo, order='asc') }}">
+        <i class="bi bi-caret-up-fill"></i>
+    </a>
+    <a class="btn btn-link p-0 px-1 text-muted" title="Ordenar decrescente"
+       href="{{ url_for('main.recrutamento_candidatos', busca=busca, status=status, sort=campo, order='desc') }}">
+        <i class="bi bi-caret-down-fill"></i>
+    </a>
+</span>
+{%- endmacro %}
+
+{% block titulo %}Recrutamento e Seleção{% endblock %}
+
+{% block extra_css %}
+<style>
+    .cpf { font-variant-numeric:tabular-nums; white-space:nowrap; }
+</style>
+{% endblock %}
+
+{% block conteudo %}
+<div class="page-header">
+    <h2 class="page-title text-center mb-0">
+        <i class="bi bi-person-workspace me-2"></i>Recrutamento e Seleção
+    </h2>
+</div>
+<hr>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form method="get">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-lg-7">
+                    <label class="form-label" for="busca">Busca</label>
+                    <input class="form-control" id="busca" name="busca"
+                           value="{{ busca }}"
+                           placeholder="Nome, CPF ou cargo pretendido">
+                </div>
+                <div class="col-12 col-lg-3">
+                    <label class="form-label" for="status">Situação</label>
+                    <select class="form-select" id="status" name="status">
+                        <option value="">Todas</option>
+                        {% for valor, rotulo in status_candidatura.items() %}
+                            <option value="{{ valor }}" {% if status == valor %}selected{% endif %}>{{ rotulo }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 col-lg-2">
+                    <div class="d-flex justify-content-end gap-2">
+                        <button class="btn btn-laranja" type="submit" title="Filtrar">
+                            <i class="bi bi-funnel"></i>
+                        </button>
+                        <a class="btn btn-cinza" href="{{ url_for('main.recrutamento_candidatos') }}" title="Limpar filtros">
+                            <i class="bi bi-arrow-clockwise"></i>
+                        </a>
+                        <a class="btn btn-laranja" href="{{ url_for('main.novo_candidato_recrutamento') }}" title="Novo candidato">
+                            <i class="bi bi-plus-circle"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr>
+                <th>Candidato {{ ordenar('candidato') }}</th>
+                <th class="text-center">Cadastro {{ ordenar('criado_em') }}</th>
+                <th>CPF {{ ordenar('cpf') }}</th>
+                <th>Cargo pretendido {{ ordenar('cargo') }}</th>
+                <th>Origem {{ ordenar('origem') }}</th>
+                <th>Centro de custos {{ ordenar('centro_custos') }}</th>
+                <th class="text-center">Situação {{ ordenar('situacao') }}</th>
+                <th class="text-center">Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in candidaturas %}
+                <tr>
+                    <td>
+                        <strong>{{ item.nome }}</strong><br>
+                        <small class="text-muted">
+                            {% if item.telefone|length == 11 %}
+                                ({{ item.telefone[:2] }}) {{ item.telefone[2:7] }}-{{ item.telefone[7:] }}
+                            {% else %}
+                                ({{ item.telefone[:2] }}) {{ item.telefone[2:6] }}-{{ item.telefone[6:] }}
+                            {% endif %}
+                            {% if item.telefone_alternativo %}
+                                <br>Alternativo:
+                                {% if item.telefone_alternativo|length == 11 %}
+                                    ({{ item.telefone_alternativo[:2] }}) {{ item.telefone_alternativo[2:7] }}-{{ item.telefone_alternativo[7:] }}
+                                {% else %}
+                                    ({{ item.telefone_alternativo[:2] }}) {{ item.telefone_alternativo[2:6] }}-{{ item.telefone_alternativo[6:] }}
+                                {% endif %}
+                            {% endif %}
+                        </small>
+                    </td>
+                    <td class="text-center text-nowrap">{{ item.data_cadastro.strftime('%d/%m/%Y') if item.data_cadastro else '-' }}</td>
+                    <td class="cpf">{{ item.cpf[:3] }}.{{ item.cpf[3:6] }}.{{ item.cpf[6:9] }}-{{ item.cpf[9:] }}</td>
+                    <td>{{ item.cargo_pretendido }}</td>
+                    <td>{{ origens.get(item.origem, item.origem) }}</td>
+                    <td>{{ item.centro_custos_codigo }}</td>
+                    <td class="text-center"><span class="badge bg-secondary">{{ status_candidatura.get(item.status, item.status|replace('_', ' ')|title) }}</span></td>
+                    <td class="text-center">
+                        <a class="btn-acao-icon" href="{{ url_for('main.detalhe_candidatura_recrutamento', candidatura_id=item.candidatura_id) }}" title="Ver processo seletivo">
+                            <i class="bi bi-eye"></i>
+                        </a>
+                    </td>
+                </tr>
+            {% else %}
+                <tr><td colspan="8" class="text-center text-muted py-4">Nenhuma candidatura encontrada.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% if total_paginas and total_paginas > 1 %}
+<div class="d-flex justify-content-between align-items-center mt-3 flex-wrap gap-2">
+    <div class="text-muted small">
+        Exibindo página {{ page }} de {{ total_paginas }} — {{ total_registros }} registro(s)
+    </div>
+
+    <nav aria-label="Paginação de candidatos">
+        <ul class="pagination pagination-sm mb-0">
+            <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+                <a class="page-link" href="{{ url_for('main.recrutamento_candidatos', busca=busca, status=status, page=page-1, sort=sort, order=order) }}">
+                    Anterior
+                </a>
+            </li>
+
+            {% for p in range(1, total_paginas + 1) %}
+                {% if p == 1 or p == total_paginas or (p >= page - 2 and p <= page + 2) %}
+                    <li class="page-item {% if p == page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('main.recrutamento_candidatos', busca=busca, status=status, page=p, sort=sort, order=order) }}">
+                            {{ p }}
+                        </a>
+                    </li>
+                {% elif p == page - 3 or p == page + 3 %}
+                    <li class="page-item disabled"><span class="page-link">...</span></li>
+                {% endif %}
+            {% endfor %}
+
+            <li class="page-item {% if page >= total_paginas %}disabled{% endif %}">
+                <a class="page-link" href="{{ url_for('main.recrutamento_candidatos', busca=busca, status=status, page=page+1, sort=sort, order=order) }}">
+                    Próxima
+                </a>
+            </li>
+        </ul>
+    </nav>
+</div>
+{% endif %}
+{% endblock %}

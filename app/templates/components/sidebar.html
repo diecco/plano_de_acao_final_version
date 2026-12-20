@@ -279,15 +279,17 @@
             </section>
         {% endif %}
 
-        {% if session.get('acesso_gestao_pessoas') or is_admin or tem_avaliacoes_desempenho_atribuidas %}
+        {% if session.get('acesso_gestao_pessoas') or is_admin or tem_avaliacoes_desempenho_atribuidas or tem_avaliacoes_recrutamento_atribuidas %}
             {% set endpoints_pessoas = [
                 'main.listar_reconhecimento',
                 'main.lancar_reconhecimento',
                 'main.editar_reconhecimento',
                 'main.minhas_avaliacoes_desempenho',
-                'main.preencher_avaliacao_desempenho'
+                'main.preencher_avaliacao_desempenho',
+                'main.minhas_avaliacoes_recrutamento',
+                'main.detalhe_minha_avaliacao_recrutamento'
             ] %}
-            <section class="sidebar-module" data-search-label="gestão pessoas reconhecimentos minhas avaliações">
+            <section class="sidebar-module" data-search-label="gestão pessoas reconhecimentos avaliações desempenho candidatos recrutamento seleção">
                 <button class="sidebar-module-toggle {% if request.endpoint in endpoints_pessoas %}active{% endif %}"
                         type="button" data-bs-toggle="collapse"
                         data-bs-target="#menuGestaoPessoas"
@@ -308,7 +310,13 @@
                     {% if tem_avaliacoes_desempenho_atribuidas %}
                     <a href="{{ url_for('main.minhas_avaliacoes_desempenho') }}"
                        class="sidebar-link {% if request.endpoint in ['main.minhas_avaliacoes_desempenho','main.preencher_avaliacao_desempenho'] %}active{% endif %}">
-                        <i class="bi bi-clipboard-check"></i><span>Minhas avaliações</span>
+                        <i class="bi bi-clipboard-check"></i><span>Avaliação Desempenho</span>
+                    </a>
+                    {% endif %}
+                    {% if tem_avaliacoes_recrutamento_atribuidas %}
+                    <a href="{{ url_for('main.minhas_avaliacoes_recrutamento') }}"
+                       class="sidebar-link {% if request.endpoint in ['main.minhas_avaliacoes_recrutamento','main.detalhe_minha_avaliacao_recrutamento'] %}active{% endif %}">
+                        <i class="bi bi-person-check"></i><span>Avaliação Candidatos</span>
                     </a>
                     {% endif %}
                 </div>
@@ -515,6 +523,38 @@
                     <a href="{{ url_for('main.nova_investigacao_acr') }}"
                        class="sidebar-link {% if request.endpoint == 'main.nova_investigacao_acr' %}active{% endif %}">
                         <i class="bi bi-plus-circle"></i><span>Nova investigação</span>
+                    </a>
+                </div>
+            </section>
+        {% endif %}
+
+        {% if session.get('acesso_recrutamento') or is_admin %}
+            {% set endpoints_recrutamento = [
+                'main.recrutamento_candidatos',
+                'main.novo_candidato_recrutamento',
+                'main.detalhe_candidatura_recrutamento',
+                'main.baixar_curriculo_recrutamento'
+            ] %}
+            <section class="sidebar-module"
+                     data-search-label="recrutamento seleção candidatos processos seletivos">
+                <button class="sidebar-module-toggle {% if request.endpoint in endpoints_recrutamento %}active{% endif %}"
+                        type="button" data-bs-toggle="collapse"
+                        data-bs-target="#menuRecrutamento"
+                        aria-expanded="{{ 'true' if request.endpoint in endpoints_recrutamento else 'false' }}"
+                        aria-controls="menuRecrutamento" title="Recrutamento e Seleção">
+                    <i class="bi bi-person-workspace"></i>
+                    <span class="sidebar-label">Recrutamento e Seleção</span>
+                    <i class="bi bi-chevron-down sidebar-chevron"></i>
+                </button>
+                <div class="collapse sidebar-submenu {% if request.endpoint in endpoints_recrutamento %}show{% endif %}"
+                     id="menuRecrutamento" data-bs-parent="#sidebarMenuAccordion">
+                    <a href="{{ url_for('main.recrutamento_candidatos') }}"
+                       class="sidebar-link {% if request.endpoint == 'main.recrutamento_candidatos' %}active{% endif %}">
+                        <i class="bi bi-people"></i><span>Candidatos</span>
+                    </a>
+                    <a href="{{ url_for('main.novo_candidato_recrutamento') }}"
+                       class="sidebar-link {% if request.endpoint == 'main.novo_candidato_recrutamento' %}active{% endif %}">
+                        <i class="bi bi-person-plus"></i><span>Novo candidato</span>
                     </a>
                 </div>
             </section>
