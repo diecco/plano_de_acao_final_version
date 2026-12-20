@@ -28,6 +28,10 @@ class ControleDieselTest(unittest.TestCase):
         self.assertIn('/pcpm/abastecimentos/monitoramento', view)
         self.assertIn('Consumo por abastecimento', template)
         self.assertIn('Verificações recomendadas', template)
+        self.assertIn('Modelo do equipamento', template)
+        self.assertIn('{% macro ordem(campo) %}', template)
+        self.assertIn('table table-bordered table-sm align-middle text-center', template)
+        self.assertIn('monitor-filter-row', template)
     def test_turnos_definidos(self):
         self.assertEqual(len(TURNOS), 5)
         self.assertIn("08:00 às 20:00", TURNOS)
