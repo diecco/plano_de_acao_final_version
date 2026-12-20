@@ -227,6 +227,21 @@ def register_pcpm_abastecimentos_routes(blueprint):
         vazios = [item for item in consumos if item.get(atributo) is None]
         preenchidos.sort(key=lambda item: item.get(atributo), reverse=filtros["order"] == "desc")
         consumos_ordenados = preenchidos + vazios
+        por_pagina = 50
+        total_registros = len(consumos_ordenados)
+        total_paginas = max(1, (total_registros + por_pagina - 1) // por_pagina)
+        pagina = request.args.get("page", default=1, type=int) or 1
+        pagina = min(max(pagina, 1), total_paginas)
+        inicio_pagina = (pagina - 1) * por_pagina
+        consumos_paginados = consumos_ordenados[inicio_pagina:inicio_pagina + por_pagina]
+        paginacao = {
+            "pagina": pagina,
+            "por_pagina": por_pagina,
+            "total_registros": total_registros,
+            "total_paginas": total_paginas,
+            "inicio": inicio_pagina + 1 if total_registros else 0,
+            "fim": min(inicio_pagina + por_pagina, total_registros),
+        }
         equipamento_selecionado = next((e for e in equipamentos if e["id"] == filtros["equipamento"]), None)
 
         kpis = {
@@ -239,7 +254,7 @@ def register_pcpm_abastecimentos_routes(blueprint):
             "pcpm_abastecimento_monitoramento.html",
             filtros=filtros, equipamentos=equipamentos, modelos=modelos,
             equipamento_selecionado=equipamento_selecionado,
-            consumos=consumos_ordenados, calculaveis=calculaveis,
+            consumos=consumos_paginados, calculaveis=calculaveis, paginacao=paginacao,
             rotulos_grafico=rotulos_grafico, ranking=ranking_final[:8], kpis=kpis,
         )
 

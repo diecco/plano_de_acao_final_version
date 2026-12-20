@@ -44,6 +44,9 @@ class ControleDieselTest(unittest.TestCase):
         self.assertIn('rotulos_grafico|tojson', template)
         self.assertIn('align-middle text-center', template)
         self.assertIn('abs(x["desvio_medio"])', view)
+        self.assertIn('por_pagina = 50', view)
+        self.assertIn('consumos_paginados', view)
+        self.assertIn('paginacao.total_paginas', template)
     def test_turnos_definidos(self):
         self.assertEqual(len(TURNOS), 5)
         self.assertIn("08:00 às 20:00", TURNOS)
