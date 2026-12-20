@@ -120,8 +120,10 @@ def register_pcpm_abastecimentos_routes(blueprint):
         filtros = {
             "periodo": (request.args.get("periodo") or "mes_atual").strip(),
             "equipamento": request.args.get("equipamento", type=int),
-            "tipo": request.args.get("tipo", type=int),
+            "modelo": (request.args.get("modelo") or "").strip(),
             "classificacao": (request.args.get("classificacao") or "").strip(),
+            "sort": (request.args.get("sort") or "data").strip(),
+            "order": (request.args.get("order") or "desc").strip().lower(),
         }
         if filtros["periodo"] not in {"mes_atual", "mes_anterior", "mes_proximo", "personalizado"}:
             filtros["periodo"] = "mes_atual"
@@ -150,10 +152,17 @@ def register_pcpm_abastecimentos_routes(blueprint):
             """
         )
         todos = _calcular_consumos(cursor.fetchall())
-        cursor.execute("SELECT id, codigo_frota, marca, modelo FROM pcpm_equipamentos WHERE ativo=1 ORDER BY codigo_frota")
+        cursor.execute(
+            """
+            SELECT e.id, e.codigo_frota, e.marca, e.modelo, te.nome AS tipo_nome
+              FROM pcpm_equipamentos e
+              JOIN pcpm_tipos_equipamento te ON te.id=e.tipo_equipamento_id
+             WHERE e.ativo=1 ORDER BY e.codigo_frota
+            """
+        )
         equipamentos = cursor.fetchall()
-        cursor.execute("SELECT id, nome FROM pcpm_tipos_equipamento WHERE ativo=1 ORDER BY nome")
-        tipos = cursor.fetchall()
+        cursor.execute("SELECT DISTINCT modelo FROM pcpm_equipamentos WHERE ativo=1 AND modelo IS NOT NULL AND TRIM(modelo)<>'' ORDER BY modelo")
+        modelos = [linha["modelo"] for linha in cursor.fetchall()]
         conn.close()
 
         inicio = date.fromisoformat(filtros["data_inicio"])
@@ -162,7 +171,7 @@ def register_pcpm_abastecimentos_routes(blueprint):
             item for item in todos
             if inicio <= item["data_abastecimento"] <= fim
             and (not filtros["equipamento"] or item["equipamento_id"] == filtros["equipamento"])
-            and (not filtros["tipo"] or item["tipo_id"] == filtros["tipo"])
+            and (not filtros["modelo"] or (item.get("modelo") or "") == filtros["modelo"])
             and (not filtros["classificacao"] or item["classificacao"] == filtros["classificacao"])
         ]
         calculaveis = [item for item in consumos if item["consumo_lh"] is not None]
@@ -186,6 +195,23 @@ def register_pcpm_abastecimentos_routes(blueprint):
                 ranking_final.append(grupo)
         ranking_final.sort(key=lambda x: (x["alertas"], x["desvio_medio"]), reverse=True)
 
+        colunas_ordenacao = {
+            "data": "data_abastecimento", "equipamento": "codigo_frota", "modelo": "modelo",
+            "tipo": "tipo_nome", "anterior": "horimetro_anterior", "atual": "horimetro",
+            "horas": "horas_trabalhadas", "litros": "litros", "consumo": "consumo_lh",
+            "referencia": "referencia_lh", "desvio": "desvio_percentual", "classificacao": "classificacao",
+        }
+        if filtros["sort"] not in colunas_ordenacao:
+            filtros["sort"] = "data"
+        if filtros["order"] not in {"asc", "desc"}:
+            filtros["order"] = "desc"
+        atributo = colunas_ordenacao[filtros["sort"]]
+        preenchidos = [item for item in consumos if item.get(atributo) is not None]
+        vazios = [item for item in consumos if item.get(atributo) is None]
+        preenchidos.sort(key=lambda item: item.get(atributo), reverse=filtros["order"] == "desc")
+        consumos_ordenados = preenchidos + vazios
+        equipamento_selecionado = next((e for e in equipamentos if e["id"] == filtros["equipamento"]), None)
+
         kpis = {
             "consumo_medio": media,
             "abastecimentos": len(consumos),
@@ -194,8 +220,9 @@ def register_pcpm_abastecimentos_routes(blueprint):
         }
         return render_template(
             "pcpm_abastecimento_monitoramento.html",
-            filtros=filtros, equipamentos=equipamentos, tipos=tipos,
-            consumos=list(reversed(consumos)), calculaveis=calculaveis,
+            filtros=filtros, equipamentos=equipamentos, modelos=modelos,
+            equipamento_selecionado=equipamento_selecionado,
+            consumos=consumos_ordenados, calculaveis=calculaveis,
             ranking=ranking_final[:8], kpis=kpis,
         )
 
