@@ -433,6 +433,7 @@
         {% if session.get('acesso_pcpm') or is_admin %}
             {% set endpoints_pcpm = [
                 'main.listar_mapas_abastecimento',
+                'main.monitoramento_consumo_diesel',
                 'main.novo_mapa_abastecimento',
                 'main.salvar_mapa_abastecimento',
                 'main.pcpm_painel_movimentacoes',
@@ -463,6 +464,10 @@
                     <a href="{{ url_for('main.listar_mapas_abastecimento') }}"
                        class="sidebar-link {% if request.endpoint in ['main.listar_mapas_abastecimento', 'main.novo_mapa_abastecimento', 'main.salvar_mapa_abastecimento'] %}active{% endif %}">
                         <i class="bi bi-fuel-pump"></i><span>Controle de diesel</span>
+                    </a>
+                    <a href="{{ url_for('main.monitoramento_consumo_diesel') }}"
+                       class="sidebar-link {% if request.endpoint == 'main.monitoramento_consumo_diesel' %}active{% endif %}">
+                        <i class="bi bi-graph-up-arrow"></i><span>Consumo de diesel</span>
                     </a>
                     <a href="{{ url_for('main.pcpm_painel_movimentacoes') }}"
                        class="sidebar-link {% if request.endpoint == 'main.pcpm_painel_movimentacoes' %}active{% endif %}">
