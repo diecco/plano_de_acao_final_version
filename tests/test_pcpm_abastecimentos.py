@@ -4,7 +4,7 @@ from pathlib import Path
 
 from datetime import date
 
-from app.views.pcpm_abastecimentos import TURNOS, _calcular_consumos, _decimal_br, _limites_horimetro, _resolver_periodo
+from app.views.pcpm_abastecimentos import TURNOS, _calcular_consumos, _decimal_br, _limites_estatisticos, _limites_horimetro, _resolver_periodo
 from app.views.pcpm_equipamentos import _decimal_positivo_opcional
 
 
@@ -12,6 +12,18 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ControleDieselTest(unittest.TestCase):
+    def test_limites_estatisticos_usam_dois_desvios_padrao(self):
+        media, desvio, inferior, superior = _limites_estatisticos(
+            [Decimal("8"), Decimal("9"), Decimal("10"), Decimal("11"), Decimal("12")]
+        )
+        self.assertEqual(media, Decimal("10"))
+        self.assertGreater(desvio, Decimal("1"))
+        self.assertEqual(inferior, media - (desvio * 2))
+        self.assertEqual(superior, media + (desvio * 2))
+
+    def test_limites_estatisticos_exigem_cinco_consumos(self):
+        self.assertEqual(_limites_estatisticos([Decimal("10")] * 4), (None, None, None, None))
+
     def test_edicao_historica_usa_registros_anterior_e_posterior(self):
         registros = [
             {"equipamento_id": 1, "mapa_id": 10, "data_abastecimento": date(2026, 12, 1), "horimetro": 100},
@@ -47,6 +59,9 @@ class ControleDieselTest(unittest.TestCase):
         self.assertIn('por_pagina = 50', view)
         self.assertIn('consumos_paginados', view)
         self.assertIn('paginacao.total_paginas', template)
+        self.assertIn("Limite superior (+2σ)", template)
+        self.assertIn("Limite inferior (−2σ)", template)
+        self.assertIn("series_grafico=series_grafico", view)
     def test_turnos_definidos(self):
         self.assertEqual(len(TURNOS), 5)
         self.assertIn("08:00 às 20:00", TURNOS)
