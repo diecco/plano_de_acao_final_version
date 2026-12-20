@@ -209,7 +209,8 @@ def register_pcpm_abastecimentos_routes(blueprint):
             if grupo["desvios"]:
                 grupo["desvio_medio"] = sum(grupo["desvios"], Decimal("0")) / len(grupo["desvios"])
                 ranking_final.append(grupo)
-        ranking_final.sort(key=lambda x: (x["alertas"], x["desvio_medio"]), reverse=True)
+        ranking_final.sort(key=lambda x: abs(x["desvio_medio"]), reverse=True)
+        rotulos_grafico = [item["data_abastecimento"].strftime("%d/%m/%Y") for item in calculaveis]
 
         colunas_ordenacao = {
             "data": "data_abastecimento", "equipamento": "codigo_frota", "modelo": "modelo",
@@ -239,7 +240,7 @@ def register_pcpm_abastecimentos_routes(blueprint):
             filtros=filtros, equipamentos=equipamentos, modelos=modelos,
             equipamento_selecionado=equipamento_selecionado,
             consumos=consumos_ordenados, calculaveis=calculaveis,
-            ranking=ranking_final[:8], kpis=kpis,
+            rotulos_grafico=rotulos_grafico, ranking=ranking_final[:8], kpis=kpis,
         )
 
     @blueprint.route("/pcpm/abastecimentos", methods=["GET"])

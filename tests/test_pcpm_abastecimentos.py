@@ -41,6 +41,9 @@ class ControleDieselTest(unittest.TestCase):
         self.assertIn('{% macro ordem(campo) %}', template)
         self.assertIn('table table-bordered table-sm align-middle text-center', template)
         self.assertIn('monitor-filter-row', template)
+        self.assertIn('rotulos_grafico|tojson', template)
+        self.assertIn('align-middle text-center', template)
+        self.assertIn('abs(x["desvio_medio"])', view)
     def test_turnos_definidos(self):
         self.assertEqual(len(TURNOS), 5)
         self.assertIn("08:00 às 20:00", TURNOS)
