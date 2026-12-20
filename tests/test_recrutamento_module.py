@@ -81,8 +81,12 @@ class RecrutamentoModuleTests(unittest.TestCase):
         self.assertIn('"avaliacao": "e.nome"', view)
         self.assertIn("COALESCE(SUM(e.status = 'realizada')", view)
         self.assertIn("{% macro ordenar(campo)", template)
-        self.assertIn("Prazo inicial", template)
+        self.assertIn('id="periodoAvaliacoes"', template)
+        self.assertIn("Período personalizado", template)
+        self.assertIn("periodo-personalizado", template)
         self.assertIn("indicadores.vencidas", template)
+        self.assertIn('class="card-body text-center"', template)
+        self.assertNotIn("bi-hourglass-split", template)
         self.assertIn('<td class="text-center">{{ item.etapa_nome }}</td>', template)
 
     def test_all_module_routes_require_exclusive_permission(self):

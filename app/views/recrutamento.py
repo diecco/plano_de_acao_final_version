@@ -1,3 +1,4 @@
+import calendar
 import re
 from datetime import date
 from html import escape
@@ -43,6 +44,38 @@ RESULTADOS_ETAPA = {
     "reprovado": "Reprovado",
     "stand_by": "Stand-by",
 }
+
+
+def _deslocar_mes_recrutamento(referencia, deslocamento):
+    indice = referencia.year * 12 + referencia.month - 1 + deslocamento
+    return date(indice // 12, indice % 12 + 1, 1)
+
+
+def _resolver_periodo_avaliacoes_recrutamento(
+    periodo, data_inicio="", data_fim=""
+):
+    if periodo == "personalizado":
+        try:
+            inicio = date.fromisoformat(data_inicio)
+            fim = date.fromisoformat(data_fim)
+            if inicio > fim:
+                inicio, fim = fim, inicio
+            return periodo, inicio.isoformat(), fim.isoformat()
+        except (TypeError, ValueError):
+            periodo = "mes_atual"
+
+    deslocamento = {
+        "mes_anterior": -1,
+        "mes_atual": 0,
+        "mes_proximo": 1,
+    }.get(periodo, 0)
+    inicio = _deslocar_mes_recrutamento(date.today(), deslocamento)
+    fim = date(
+        inicio.year,
+        inicio.month,
+        calendar.monthrange(inicio.year, inicio.month)[1],
+    )
+    return periodo, inicio.isoformat(), fim.isoformat()
 
 STATUS_VALIDACAO_CLIENTE = {
     "nao_iniciado": "Não iniciado",
@@ -1846,8 +1879,18 @@ def register_recrutamento_routes(blueprint):
     def minhas_avaliacoes_recrutamento():
         busca = (request.args.get("busca") or "").strip()
         status = (request.args.get("status") or "").strip()
+        periodo = (request.args.get("periodo") or "mes_atual").strip()
         data_inicio = (request.args.get("data_inicio") or "").strip()
         data_fim = (request.args.get("data_fim") or "").strip()
+        if periodo not in {
+            "mes_atual", "mes_anterior", "mes_proximo", "personalizado"
+        }:
+            periodo = "mes_atual"
+        periodo, data_inicio, data_fim = (
+            _resolver_periodo_avaliacoes_recrutamento(
+                periodo, data_inicio, data_fim
+            )
+        )
         sort = (request.args.get("sort") or "prazo").strip()
         order = (request.args.get("order") or "asc").strip().lower()
         colunas_ordenacao = {
@@ -1950,6 +1993,7 @@ def register_recrutamento_routes(blueprint):
             filtros={
                 "busca": busca,
                 "status": status,
+                "periodo": periodo,
                 "data_inicio": data_inicio,
                 "data_fim": data_fim,
                 "sort": sort,
