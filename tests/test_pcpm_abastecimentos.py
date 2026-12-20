@@ -62,6 +62,8 @@ class ControleDieselTest(unittest.TestCase):
         self.assertIn("Limite superior (+2σ)", template)
         self.assertIn("Limite inferior (−2σ)", template)
         self.assertIn("series_grafico=series_grafico", view)
+        self.assertIn("[float(media_grafico)] * len(calculaveis)", view)
+        self.assertIn("[float(limite_superior_grafico)] * len(calculaveis)", view)
     def test_turnos_definidos(self):
         self.assertEqual(len(TURNOS), 5)
         self.assertIn("08:00 às 20:00", TURNOS)

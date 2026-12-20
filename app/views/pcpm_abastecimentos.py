@@ -214,6 +214,9 @@ def register_pcpm_abastecimentos_routes(blueprint):
         ]
         calculaveis = [item for item in consumos if item["consumo_lh"] is not None]
         media = (sum((item["consumo_lh"] for item in calculaveis), Decimal("0")) / len(calculaveis)) if calculaveis else None
+        media_grafico, _, limite_inferior_grafico, limite_superior_grafico = _limites_estatisticos(
+            [item["consumo_lh"] for item in calculaveis]
+        )
         alertas = [item for item in consumos if item["classificacao"] in {"atencao", "verificar"}]
         verificar = [item for item in consumos if item["classificacao"] == "verificar"]
 
@@ -235,10 +238,14 @@ def register_pcpm_abastecimentos_routes(blueprint):
         rotulos_grafico = [item["data_abastecimento"].strftime("%d/%m/%Y") for item in calculaveis]
         series_grafico = {
             "consumo": [float(item["consumo_lh"]) for item in calculaveis],
-            "media": [float(item["media_estatistica_lh"]) if item["media_estatistica_lh"] is not None else None for item in calculaveis],
-            "limite_superior": [float(item["limite_superior_lh"]) if item["limite_superior_lh"] is not None else None for item in calculaveis],
-            "limite_inferior": [float(item["limite_inferior_lh"]) if item["limite_inferior_lh"] is not None else None for item in calculaveis],
-            "fora_limites": [item["fora_limites"] for item in calculaveis],
+            "media": [float(media_grafico)] * len(calculaveis) if media_grafico is not None else [None] * len(calculaveis),
+            "limite_superior": [float(limite_superior_grafico)] * len(calculaveis) if limite_superior_grafico is not None else [None] * len(calculaveis),
+            "limite_inferior": [float(limite_inferior_grafico)] * len(calculaveis) if limite_inferior_grafico is not None else [None] * len(calculaveis),
+            "fora_limites": [
+                limite_inferior_grafico is not None
+                and (item["consumo_lh"] < limite_inferior_grafico or item["consumo_lh"] > limite_superior_grafico)
+                for item in calculaveis
+            ],
         }
 
         colunas_ordenacao = {
