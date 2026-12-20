@@ -316,12 +316,12 @@
                     {% if tem_avaliacoes_desempenho_atribuidas %}
                     <a href="{{ url_for('main.minhas_avaliacoes_desempenho') }}"
                        class="sidebar-link {% if request.endpoint in ['main.minhas_avaliacoes_desempenho','main.preencher_avaliacao_desempenho'] %}active{% endif %}">
-                        <i class="bi bi-clipboard-check"></i><span>Avaliações de Desempenho</span>
+                        <i class="bi bi-clipboard-check"></i><span>Avaliação Desempenho</span>
                     </a>
                     {% endif %}
                     <a href="{{ url_for('main.minhas_avaliacoes_recrutamento') }}"
                        class="sidebar-link {% if request.endpoint in ['main.minhas_avaliacoes_recrutamento','main.detalhe_minha_avaliacao_recrutamento'] %}active{% endif %}">
-                        <i class="bi bi-person-check"></i><span>Avaliações de Candidatos</span>
+                        <i class="bi bi-person-check"></i><span>Avaliação Candidatos</span>
                     </a>
                 </div>
             </section>

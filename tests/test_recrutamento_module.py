@@ -103,9 +103,9 @@ class RecrutamentoModuleTests(unittest.TestCase):
         inicio = sidebar.index('id="menuGestaoPessoas"')
         fim = sidebar.index("{% if session.get('gestor_rh')", inicio)
         menu_gestao_pessoas = sidebar[inicio:fim]
-        self.assertIn("Avaliações de Desempenho", menu_gestao_pessoas)
-        self.assertIn("Avaliações de Candidatos", menu_gestao_pessoas)
-        self.assertEqual(sidebar.count("Avaliações de Candidatos"), 1)
+        self.assertIn("Avaliação Desempenho", menu_gestao_pessoas)
+        self.assertIn("Avaliação Candidatos", menu_gestao_pessoas)
+        self.assertEqual(sidebar.count("Avaliação Candidatos"), 1)
         self.assertIn("Minhas Avaliações de Desempenho", desempenho)
         self.assertIn("Minhas Avaliações de Candidatos", candidatos)
 
