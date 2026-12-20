@@ -1,8 +1,8 @@
 {% extends "layout.html" %}
-{% block titulo %}Minhas avaliações de desempenho{% endblock %}
+{% block titulo %}Minhas Avaliações de Desempenho{% endblock %}
 {% macro ordenar(campo) -%}<span class="btn-group btn-group-sm"><a class="btn btn-link p-0 px-1 text-muted" title="Ordenar crescente" href="{{ url_for('main.minhas_avaliacoes_desempenho',status=filtros.status,ciclo_id=filtros.ciclo_id,colaborador=filtros.colaborador,sort=campo,order='asc') }}"><i class="bi bi-caret-up-fill"></i></a><a class="btn btn-link p-0 px-1 text-muted" title="Ordenar decrescente" href="{{ url_for('main.minhas_avaliacoes_desempenho',status=filtros.status,ciclo_id=filtros.ciclo_id,colaborador=filtros.colaborador,sort=campo,order='desc') }}"><i class="bi bi-caret-down-fill"></i></a></span>{%- endmacro %}
 {% block conteudo %}
-<div class="page-header"><h2 class="page-title"><i class="bi bi-clipboard-check me-2"></i>Minhas avaliações de desempenho</h2></div><hr>
+<div class="page-header"><h2 class="page-title"><i class="bi bi-clipboard-check me-2"></i>Minhas Avaliações de Desempenho</h2></div><hr>
 <form class="card shadow-sm border-0 mb-4"><div class="card-body"><div class="row g-3 align-items-end">
   <div class="col-md-3"><label class="form-label">Situação</label><select class="form-select" name="status"><option value="">Todas</option><option value="pendente" {% if filtros.status=='pendente' %}selected{% endif %}>Pendente</option><option value="em_andamento" {% if filtros.status=='em_andamento' %}selected{% endif %}>Em andamento</option><option value="concluida" {% if filtros.status=='concluida' %}selected{% endif %}>Concluída</option><option value="vencida" {% if filtros.status=='vencida' %}selected{% endif %}>Vencida</option></select></div>
   <div class="col-md-4"><label class="form-label">Ciclo de avaliação</label><select class="form-select" name="ciclo_id"><option value="">Todos</option>{% for ciclo in ciclos %}<option value="{{ ciclo.id }}" {% if filtros.ciclo_id==ciclo.id %}selected{% endif %}>{{ ciclo.nome }}</option>{% endfor %}</select></div>

@@ -89,6 +89,26 @@ class RecrutamentoModuleTests(unittest.TestCase):
         self.assertNotIn("bi-hourglass-split", template)
         self.assertIn('<td class="text-center">{{ item.etapa_nome }}</td>', template)
 
+    def test_people_management_sidebar_distinguishes_evaluation_processes(self):
+        sidebar = (
+            ROOT / "app" / "templates" / "components" / "sidebar.html"
+        ).read_text(encoding="utf-8")
+        desempenho = (
+            ROOT / "app" / "templates" / "avaliacao_desempenho_minhas.html"
+        ).read_text(encoding="utf-8")
+        candidatos = (
+            ROOT / "app" / "templates" / "recrutamento_minhas_avaliacoes.html"
+        ).read_text(encoding="utf-8")
+
+        inicio = sidebar.index('id="menuGestaoPessoas"')
+        fim = sidebar.index("{% if session.get('gestor_rh')", inicio)
+        menu_gestao_pessoas = sidebar[inicio:fim]
+        self.assertIn("Avaliações de Desempenho", menu_gestao_pessoas)
+        self.assertIn("Avaliações de Candidatos", menu_gestao_pessoas)
+        self.assertEqual(sidebar.count("Avaliações de Candidatos"), 1)
+        self.assertIn("Minhas Avaliações de Desempenho", desempenho)
+        self.assertIn("Minhas Avaliações de Candidatos", candidatos)
+
     def test_all_module_routes_require_exclusive_permission(self):
         source = (ROOT / "app" / "views" / "recrutamento.py").read_text(
             encoding="utf-8"
