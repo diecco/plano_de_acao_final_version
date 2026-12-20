@@ -78,6 +78,22 @@ def _calcular_consumos(registros):
     return resultado
 
 
+def _limites_horimetro(registros, data_mapa, mapa_id=None):
+    """Retorna os horímetros vizinhos do mapa na sequência cronológica."""
+    alvo_id = mapa_id if mapa_id is not None else 10**18
+    alvo = (data_mapa, alvo_id)
+    limites = defaultdict(lambda: {"anterior": None, "posterior": None})
+    for registro in registros:
+        chave = (registro["data_abastecimento"], registro["mapa_id"])
+        equipamento_id = registro["equipamento_id"]
+        horimetro = Decimal(str(registro["horimetro"]))
+        if chave < alvo:
+            limites[equipamento_id]["anterior"] = horimetro
+        elif chave > alvo and limites[equipamento_id]["posterior"] is None:
+            limites[equipamento_id]["posterior"] = horimetro
+    return limites
+
+
 def _decimal_br(valor):
     texto = (valor or "").strip()
     if not texto:
@@ -385,6 +401,18 @@ def register_pcpm_abastecimentos_routes(blueprint):
             """
         )
         colaboradores = cursor.fetchall()
+        data_mapa_edicao = None
+        if mapa_id:
+            cursor.execute(
+                "SELECT data_abastecimento FROM pcpm_abastecimento_mapas WHERE id=%s AND excluido_em IS NULL",
+                (mapa_id,),
+            )
+            mapa_existente = cursor.fetchone()
+            if not mapa_existente:
+                conn.close()
+                flash("Mapa não encontrado ou excluído.", "warning")
+                return redirect(url_for("main.listar_mapas_abastecimento"))
+            data_mapa_edicao = mapa_existente["data_abastecimento"]
         cursor.execute(
             """
             SELECT e.id,
@@ -401,8 +429,12 @@ def register_pcpm_abastecimentos_routes(blueprint):
                         WHERE i.equipamento_id = e.id
                           AND m.status = 'finalizado'
                           AND m.excluido_em IS NULL
-                          AND (%s IS NULL OR m.id <> %s)
-                        ORDER BY m.data_abastecimento DESC,
+                          AND (
+                                %s IS NULL
+                                OR m.data_abastecimento < %s
+                                OR (m.data_abastecimento = %s AND m.id < %s)
+                              )
+                        ORDER BY m.data_abastecimento DESC, m.id DESC,
                                  i.numero_abastecimento DESC, i.id DESC
                         LIMIT 1
                    ) AS ultimo_horimetro
@@ -412,7 +444,7 @@ def register_pcpm_abastecimentos_routes(blueprint):
                AND te.ativo = 1
              ORDER BY e.codigo_frota, te.nome
             """,
-            (mapa_id, mapa_id),
+            (mapa_id, data_mapa_edicao, data_mapa_edicao, mapa_id),
         )
         equipamentos = cursor.fetchall()
         if mapa_id:
@@ -541,40 +573,32 @@ def register_pcpm_abastecimentos_routes(blueprint):
                         )
                 placeholders = ",".join(["%s"] * len(equipamento_ids))
                 params_historico = list(equipamento_ids)
-                exclusao_mapa = ""
+                exclusao_mapa = "AND m.id <> %s" if mapa_id else ""
                 if mapa_id:
-                    exclusao_mapa = "AND m.id <> %s"
                     params_historico.append(mapa_id)
                 cursor.execute(
                     f"""
-                    SELECT equipamento_id, horimetro
-                      FROM (
-                            SELECT i.equipamento_id, i.horimetro,
-                                   ROW_NUMBER() OVER (
-                                       PARTITION BY i.equipamento_id
-                                       ORDER BY m.data_abastecimento DESC,
-                                                i.numero_abastecimento DESC, i.id DESC
-                                   ) AS posicao
-                              FROM pcpm_abastecimento_itens i
-                              JOIN pcpm_abastecimento_mapas m ON m.id = i.mapa_id
-                             WHERE m.status = 'finalizado'
-                               AND m.excluido_em IS NULL
-                               AND i.equipamento_id IN ({placeholders})
-                               {exclusao_mapa}
-                           ) historico
-                     WHERE posicao = 1
+                    SELECT i.equipamento_id, i.horimetro, i.numero_abastecimento,
+                           i.id AS item_id, m.id AS mapa_id, m.data_abastecimento
+                      FROM pcpm_abastecimento_itens i
+                      JOIN pcpm_abastecimento_mapas m ON m.id = i.mapa_id
+                     WHERE m.status = 'finalizado'
+                       AND m.excluido_em IS NULL
+                       AND i.equipamento_id IN ({placeholders})
+                       {exclusao_mapa}
+                     ORDER BY m.data_abastecimento, m.id, i.numero_abastecimento, i.id
                     """,
                     tuple(params_historico),
                 )
-                ultimo_horimetro = {
-                    item["equipamento_id"]: Decimal(str(item["horimetro"]))
-                    for item in cursor.fetchall()
-                }
+                limites_historicos = _limites_horimetro(cursor.fetchall(), data_abastecimento, mapa_id)
                 for equipamento_id, abastecimentos in abastecimentos_por_equipamento.items():
                     codigo = equipamentos_validos[equipamento_id]["codigo_frota"]
                     primeiro = abastecimentos.get(1)
                     segundo = abastecimentos.get(2)
-                    anterior = ultimo_horimetro.get(equipamento_id)
+                    limites = limites_historicos.get(equipamento_id, {})
+                    anterior = limites.get("anterior")
+                    posterior = limites.get("posterior")
+                    ultimo_informado = segundo if segundo is not None else primeiro
                     if segundo is not None and primeiro is None:
                         raise ValueError(
                             f"{codigo}: informe o 1º abastecimento antes de preencher o 2º abastecimento."
@@ -587,6 +611,11 @@ def register_pcpm_abastecimentos_routes(blueprint):
                     if segundo is not None and segundo <= primeiro:
                         raise ValueError(
                             f"{codigo}: o horímetro do 2º abastecimento deve ser maior que o do 1º abastecimento."
+                        )
+                    if ultimo_informado is not None and posterior is not None and ultimo_informado > posterior:
+                        raise ValueError(
+                            f"{codigo}: o horímetro informado ({ultimo_informado}) não pode ser maior "
+                            f"que o próximo registro cronológico ({posterior})."
                         )
 
             if mapa_id:
@@ -629,7 +658,7 @@ def register_pcpm_abastecimentos_routes(blueprint):
             conn.rollback()
             conn.close()
             flash(str(exc) if isinstance(exc, ValueError) else "Não foi possível salvar o mapa.", "danger")
-            return redirect(url_for("main.novo_mapa_abastecimento"))
+            return redirect(url_for("main.novo_mapa_abastecimento", mapa_id=mapa_id) if mapa_id else url_for("main.novo_mapa_abastecimento"))
         conn.close()
         flash("Mapa salvo como rascunho." if status == "rascunho" else "Mapa de abastecimento salvo com sucesso.", "success")
         if status == "rascunho":
