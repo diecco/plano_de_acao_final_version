@@ -4,7 +4,7 @@ from pathlib import Path
 
 from datetime import date
 
-from app.views.pcpm_abastecimentos import TURNOS, _decimal_br, _resolver_periodo
+from app.views.pcpm_abastecimentos import TURNOS, _calcular_consumos, _decimal_br, _resolver_periodo
 from app.views.pcpm_equipamentos import _decimal_positivo_opcional
 
 
@@ -12,6 +12,22 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ControleDieselTest(unittest.TestCase):
+    def test_consumo_por_hora_e_classificacao_usam_historico_anterior(self):
+        base = []
+        for indice, (horimetro, litros) in enumerate(((100, 50), (110, 50), (120, 50), (130, 80)), 1):
+            base.append({"id": indice, "equipamento_id": 1, "tipo_id": 1, "modelo": "X", "horimetro": Decimal(horimetro), "litros": Decimal(litros)})
+        calculados = _calcular_consumos(base)
+        self.assertIsNone(calculados[0]["consumo_lh"])
+        self.assertEqual(calculados[1]["consumo_lh"], Decimal("5"))
+        self.assertEqual(calculados[3]["referencia_lh"], Decimal("5"))
+        self.assertEqual(calculados[3]["classificacao"], "verificar")
+
+    def test_tela_de_monitoramento_esta_disponivel(self):
+        view = (ROOT / "app/views/pcpm_abastecimentos.py").read_text(encoding="utf-8")
+        template = (ROOT / "app/templates/pcpm_abastecimento_monitoramento.html").read_text(encoding="utf-8")
+        self.assertIn('/pcpm/abastecimentos/monitoramento', view)
+        self.assertIn('Consumo por abastecimento', template)
+        self.assertIn('Verificações recomendadas', template)
     def test_turnos_definidos(self):
         self.assertEqual(len(TURNOS), 5)
         self.assertIn("08:00 às 20:00", TURNOS)

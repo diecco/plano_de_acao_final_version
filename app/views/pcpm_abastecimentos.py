@@ -1,4 +1,5 @@
 import calendar
+from collections import defaultdict
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
@@ -17,6 +18,64 @@ TURNOS = (
     "17:00 às 00:00",
 )
 FUSO_BRASILIA = ZoneInfo("America/Sao_Paulo")
+
+
+def _calcular_consumos(registros):
+    """Calcula L/h sem usar abastecimentos futuros como referência."""
+    anteriores = {}
+    historico_equipamento = defaultdict(list)
+    historico_tipo = defaultdict(list)
+    resultado = []
+    for registro in registros:
+        item = dict(registro)
+        equipamento_id = item["equipamento_id"]
+        chave_tipo = (item.get("tipo_id"), item.get("modelo") or "")
+        horimetro = Decimal(str(item["horimetro"]))
+        litros = Decimal(str(item["litros"]))
+        horimetro_anterior = anteriores.get(equipamento_id)
+        horas = horimetro - horimetro_anterior if horimetro_anterior is not None else None
+        consumo = litros / horas if horas is not None and horas > 0 else None
+
+        base_propria = historico_equipamento[equipamento_id]
+        base_tipo = historico_tipo[chave_tipo]
+        referencia = None
+        origem_referencia = None
+        if len(base_propria) >= 2:
+            referencia = sum(base_propria, Decimal("0")) / len(base_propria)
+            origem_referencia = "Histórico do equipamento"
+        elif base_tipo:
+            referencia = sum(base_tipo, Decimal("0")) / len(base_tipo)
+            origem_referencia = "Equipamentos do mesmo tipo"
+
+        desvio = None
+        if consumo is None:
+            classificacao = "nao_calculavel"
+        elif referencia is None or referencia <= 0:
+            classificacao = "sem_referencia"
+        else:
+            desvio = ((consumo / referencia) - 1) * 100
+            if desvio <= 15:
+                classificacao = "normal"
+            elif desvio <= 30:
+                classificacao = "atencao"
+            else:
+                classificacao = "verificar"
+
+        item.update(
+            horimetro_anterior=horimetro_anterior,
+            horas_trabalhadas=horas,
+            consumo_lh=consumo,
+            referencia_lh=referencia,
+            origem_referencia=origem_referencia,
+            desvio_percentual=desvio,
+            classificacao=classificacao,
+        )
+        resultado.append(item)
+        anteriores[equipamento_id] = horimetro
+        if consumo is not None and consumo > 0:
+            base_propria.append(consumo)
+            base_tipo.append(consumo)
+    return resultado
 
 
 def _decimal_br(valor):
@@ -54,6 +113,92 @@ def _resolver_periodo(periodo, data_inicio="", data_fim=""):
 
 
 def register_pcpm_abastecimentos_routes(blueprint):
+    @blueprint.route("/pcpm/abastecimentos/monitoramento", methods=["GET"])
+    @login_required
+    @module_required("acesso_pcpm")
+    def monitoramento_consumo_diesel():
+        filtros = {
+            "periodo": (request.args.get("periodo") or "mes_atual").strip(),
+            "equipamento": request.args.get("equipamento", type=int),
+            "tipo": request.args.get("tipo", type=int),
+            "classificacao": (request.args.get("classificacao") or "").strip(),
+        }
+        if filtros["periodo"] not in {"mes_atual", "mes_anterior", "mes_proximo", "personalizado"}:
+            filtros["periodo"] = "mes_atual"
+        filtros["data_inicio"], filtros["data_fim"] = _resolver_periodo(
+            filtros["periodo"],
+            (request.args.get("data_inicio") or "").strip(),
+            (request.args.get("data_fim") or "").strip(),
+        )
+        permitidas = {"", "normal", "atencao", "verificar", "nao_calculavel", "sem_referencia"}
+        if filtros["classificacao"] not in permitidas:
+            filtros["classificacao"] = ""
+
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute(
+            """
+            SELECT i.id, i.equipamento_id, i.numero_abastecimento, i.horimetro, i.litros,
+                   i.observacao, m.id AS mapa_id, m.data_abastecimento,
+                   e.codigo_frota, e.marca, e.modelo, te.id AS tipo_id, te.nome AS tipo_nome
+              FROM pcpm_abastecimento_itens i
+              JOIN pcpm_abastecimento_mapas m ON m.id = i.mapa_id
+              JOIN pcpm_equipamentos e ON e.id = i.equipamento_id
+              JOIN pcpm_tipos_equipamento te ON te.id = e.tipo_equipamento_id
+             WHERE m.status = 'finalizado' AND m.excluido_em IS NULL
+             ORDER BY m.data_abastecimento, i.numero_abastecimento, i.id
+            """
+        )
+        todos = _calcular_consumos(cursor.fetchall())
+        cursor.execute("SELECT id, codigo_frota, marca, modelo FROM pcpm_equipamentos WHERE ativo=1 ORDER BY codigo_frota")
+        equipamentos = cursor.fetchall()
+        cursor.execute("SELECT id, nome FROM pcpm_tipos_equipamento WHERE ativo=1 ORDER BY nome")
+        tipos = cursor.fetchall()
+        conn.close()
+
+        inicio = date.fromisoformat(filtros["data_inicio"])
+        fim = date.fromisoformat(filtros["data_fim"])
+        consumos = [
+            item for item in todos
+            if inicio <= item["data_abastecimento"] <= fim
+            and (not filtros["equipamento"] or item["equipamento_id"] == filtros["equipamento"])
+            and (not filtros["tipo"] or item["tipo_id"] == filtros["tipo"])
+            and (not filtros["classificacao"] or item["classificacao"] == filtros["classificacao"])
+        ]
+        calculaveis = [item for item in consumos if item["consumo_lh"] is not None]
+        media = (sum((item["consumo_lh"] for item in calculaveis), Decimal("0")) / len(calculaveis)) if calculaveis else None
+        alertas = [item for item in consumos if item["classificacao"] in {"atencao", "verificar"}]
+        verificar = [item for item in consumos if item["classificacao"] == "verificar"]
+
+        ranking = defaultdict(lambda: {"codigo_frota": "", "tipo_nome": "", "desvios": [], "alertas": 0})
+        for item in calculaveis:
+            grupo = ranking[item["equipamento_id"]]
+            grupo["codigo_frota"] = item["codigo_frota"]
+            grupo["tipo_nome"] = item["tipo_nome"]
+            if item["desvio_percentual"] is not None:
+                grupo["desvios"].append(item["desvio_percentual"])
+            if item["classificacao"] in {"atencao", "verificar"}:
+                grupo["alertas"] += 1
+        ranking_final = []
+        for grupo in ranking.values():
+            if grupo["desvios"]:
+                grupo["desvio_medio"] = sum(grupo["desvios"], Decimal("0")) / len(grupo["desvios"])
+                ranking_final.append(grupo)
+        ranking_final.sort(key=lambda x: (x["alertas"], x["desvio_medio"]), reverse=True)
+
+        kpis = {
+            "consumo_medio": media,
+            "abastecimentos": len(consumos),
+            "alertas": len(alertas),
+            "verificar": len(verificar),
+        }
+        return render_template(
+            "pcpm_abastecimento_monitoramento.html",
+            filtros=filtros, equipamentos=equipamentos, tipos=tipos,
+            consumos=list(reversed(consumos)), calculaveis=calculaveis,
+            ranking=ranking_final[:8], kpis=kpis,
+        )
+
     @blueprint.route("/pcpm/abastecimentos", methods=["GET"])
     @login_required
     @module_required("acesso_pcpm")
