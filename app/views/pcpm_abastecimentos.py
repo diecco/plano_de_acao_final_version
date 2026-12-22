@@ -4,7 +4,7 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
-from flask import flash, redirect, render_template, request, session, url_for
+from flask import flash, jsonify, redirect, render_template, request, session, url_for
 
 from app.decorators import login_required, module_required
 from app.utils.db import get_db_connection
@@ -82,16 +82,31 @@ def _limites_horimetro(registros, data_mapa, mapa_id=None):
     """Retorna os horímetros vizinhos do mapa na sequência cronológica."""
     alvo_id = mapa_id if mapa_id is not None else 10**18
     alvo = (data_mapa, alvo_id)
-    limites = defaultdict(lambda: {"anterior": None, "posterior": None})
+    limites = defaultdict(
+        lambda: {
+            "anterior": None,
+            "anterior_data": None,
+            "posterior": None,
+            "posterior_data": None,
+        }
+    )
     for registro in registros:
         chave = (registro["data_abastecimento"], registro["mapa_id"])
         equipamento_id = registro["equipamento_id"]
         horimetro = Decimal(str(registro["horimetro"]))
         if chave < alvo:
             limites[equipamento_id]["anterior"] = horimetro
+            limites[equipamento_id]["anterior_data"] = registro["data_abastecimento"]
         elif chave > alvo and limites[equipamento_id]["posterior"] is None:
             limites[equipamento_id]["posterior"] = horimetro
+            limites[equipamento_id]["posterior_data"] = registro["data_abastecimento"]
     return limites
+
+
+def _horas_maximas_entre_datas(data_anterior, data_atual):
+    """Limita o avanço a 24 horas por dia, usando 24 h também no mesmo dia."""
+    dias = max(1, (data_atual - data_anterior).days)
+    return Decimal(dias * 24)
 
 
 def _decimal_br(valor):
@@ -245,6 +260,7 @@ def register_pcpm_abastecimentos_routes(blueprint):
         equipamento_selecionado = next((e for e in equipamentos if e["id"] == filtros["equipamento"]), None)
 
         kpis = {
+            "total_litros": sum((Decimal(str(item["litros"])) for item in consumos), Decimal("0")),
             "consumo_medio": media,
             "abastecimentos": len(consumos),
             "alertas": len(alertas),
@@ -398,6 +414,58 @@ def register_pcpm_abastecimentos_routes(blueprint):
         else:
             flash("Mapa não encontrado ou já excluído.", "warning")
         return redirect(url_for("main.listar_mapas_abastecimento"))
+
+    @blueprint.route("/pcpm/abastecimentos/limites-horimetro", methods=["GET"])
+    @login_required
+    @module_required("acesso_pcpm")
+    def limites_horimetro_abastecimento():
+        data_texto = (request.args.get("data") or "").strip()
+        mapa_id = request.args.get("mapa_id", type=int)
+        try:
+            data_mapa = date.fromisoformat(data_texto)
+        except ValueError:
+            return jsonify({"erro": "Data do abastecimento inválida."}), 400
+
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        params = []
+        exclusao_mapa = ""
+        if mapa_id:
+            exclusao_mapa = "AND m.id <> %s"
+            params.append(mapa_id)
+        cursor.execute(
+            f"""
+            SELECT i.equipamento_id, i.horimetro, i.numero_abastecimento,
+                   i.id AS item_id, m.id AS mapa_id, m.data_abastecimento
+              FROM pcpm_abastecimento_itens i
+              JOIN pcpm_abastecimento_mapas m ON m.id = i.mapa_id
+             WHERE m.status = 'finalizado'
+               AND m.excluido_em IS NULL
+               {exclusao_mapa}
+             ORDER BY m.data_abastecimento, m.id, i.numero_abastecimento, i.id
+            """,
+            tuple(params),
+        )
+        limites = _limites_horimetro(cursor.fetchall(), data_mapa, mapa_id)
+        conn.close()
+
+        resposta = {}
+        for equipamento_id, limite in limites.items():
+            anterior = limite["anterior"]
+            anterior_data = limite["anterior_data"]
+            posterior = limite["posterior"]
+            posterior_data = limite["posterior_data"]
+            maximo = None
+            if anterior is not None and anterior_data is not None:
+                maximo = anterior + _horas_maximas_entre_datas(anterior_data, data_mapa)
+            resposta[str(equipamento_id)] = {
+                "anterior": str(anterior) if anterior is not None else None,
+                "anterior_data": anterior_data.isoformat() if anterior_data else None,
+                "maximo": str(maximo) if maximo is not None else None,
+                "posterior": str(posterior) if posterior is not None else None,
+                "posterior_data": posterior_data.isoformat() if posterior_data else None,
+            }
+        return jsonify({"limites": resposta})
 
     @blueprint.route("/pcpm/abastecimentos/novo", methods=["GET"])
     @login_required
@@ -613,6 +681,7 @@ def register_pcpm_abastecimentos_routes(blueprint):
                     segundo = abastecimentos.get(2)
                     limites = limites_historicos.get(equipamento_id, {})
                     anterior = limites.get("anterior")
+                    anterior_data = limites.get("anterior_data")
                     posterior = limites.get("posterior")
                     ultimo_informado = segundo if segundo is not None else primeiro
                     if segundo is not None and primeiro is None:
@@ -628,6 +697,20 @@ def register_pcpm_abastecimentos_routes(blueprint):
                         raise ValueError(
                             f"{codigo}: o horímetro do 2º abastecimento deve ser maior que o do 1º abastecimento."
                         )
+                    if segundo is not None and segundo - primeiro > Decimal("24"):
+                        raise ValueError(
+                            f"{codigo}: entre o 1º e o 2º abastecimento do mesmo dia, "
+                            "o horímetro pode avançar no máximo 24 horas."
+                        )
+                    if ultimo_informado is not None and anterior is not None and anterior_data is not None:
+                        horas_disponiveis = _horas_maximas_entre_datas(anterior_data, data_abastecimento)
+                        maximo_permitido = anterior + horas_disponiveis
+                        if ultimo_informado > maximo_permitido:
+                            raise ValueError(
+                                f"{codigo}: desde {anterior_data.strftime('%d/%m/%Y')}, o horímetro "
+                                f"pode avançar no máximo {horas_disponiveis} horas. "
+                                f"Último registro: {anterior}. Máximo permitido: {maximo_permitido}."
+                            )
                     if ultimo_informado is not None and posterior is not None and ultimo_informado > posterior:
                         raise ValueError(
                             f"{codigo}: o horímetro informado ({ultimo_informado}) não pode ser maior "
