@@ -4,7 +4,7 @@ from pathlib import Path
 
 from datetime import date
 
-from app.views.pcpm_abastecimentos import TURNOS, _calcular_consumos, _decimal_br, _limites_horimetro, _resolver_periodo
+from app.views.pcpm_abastecimentos import TURNOS, _calcular_consumos, _decimal_br, _horas_maximas_entre_datas, _limites_horimetro, _resolver_periodo
 from app.views.pcpm_equipamentos import _decimal_positivo_opcional
 
 
@@ -20,6 +20,12 @@ class ControleDieselTest(unittest.TestCase):
         limites = _limites_horimetro(registros, date(2026, 12, 2), 20)
         self.assertEqual(limites[1]["anterior"], Decimal("100"))
         self.assertEqual(limites[1]["posterior"], Decimal("140"))
+        self.assertEqual(limites[1]["anterior_data"], date(2026, 12, 1))
+        self.assertEqual(limites[1]["posterior_data"], date(2026, 12, 3))
+
+    def test_limite_de_avanco_e_de_vinte_e_quatro_horas_por_dia(self):
+        self.assertEqual(_horas_maximas_entre_datas(date(2026, 12, 14), date(2026, 12, 14)), Decimal("24"))
+        self.assertEqual(_horas_maximas_entre_datas(date(2026, 12, 14), date(2026, 12, 16)), Decimal("48"))
 
     def test_consumo_por_hora_e_classificacao_usam_historico_anterior(self):
         base = []
@@ -47,6 +53,16 @@ class ControleDieselTest(unittest.TestCase):
         self.assertIn('por_pagina = 50', view)
         self.assertIn('consumos_paginados', view)
         self.assertIn('paginacao.total_paginas', template)
+        self.assertIn('Litros abastecidos no período', template)
+        self.assertNotIn('Limite superior (+2σ)', template)
+
+    def test_formulario_consulta_limites_pela_data_do_mapa(self):
+        view = (ROOT / "app/views/pcpm_abastecimentos.py").read_text(encoding="utf-8")
+        template = (ROOT / "app/templates/pcpm_abastecimento_novo.html").read_text(encoding="utf-8")
+        self.assertIn('/pcpm/abastecimentos/limites-horimetro', view)
+        self.assertIn('updateHourmeterLimits', template)
+        self.assertIn('Máximo pela data', template)
+        self.assertIn('_horas_maximas_entre_datas(anterior_data, data_abastecimento)', view)
     def test_turnos_definidos(self):
         self.assertEqual(len(TURNOS), 5)
         self.assertIn("08:00 às 20:00", TURNOS)
