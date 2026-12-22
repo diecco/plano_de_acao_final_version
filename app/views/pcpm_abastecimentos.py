@@ -20,18 +20,6 @@ TURNOS = (
 FUSO_BRASILIA = ZoneInfo("America/Sao_Paulo")
 
 
-def _limites_estatisticos(valores, minimo_amostra=5):
-    """Retorna média e limites de 2σ sem incluir o consumo que será avaliado."""
-    if len(valores) < minimo_amostra:
-        return None, None, None, None
-    media = sum(valores, Decimal("0")) / len(valores)
-    variancia = sum(((valor - media) ** 2 for valor in valores), Decimal("0")) / len(valores)
-    desvio_padrao = variancia.sqrt()
-    limite_inferior = max(Decimal("0"), media - (desvio_padrao * 2))
-    limite_superior = media + (desvio_padrao * 2)
-    return media, desvio_padrao, limite_inferior, limite_superior
-
-
 def _calcular_consumos(registros):
     """Calcula L/h sem usar abastecimentos futuros como referência."""
     anteriores = {}
@@ -50,7 +38,6 @@ def _calcular_consumos(registros):
 
         base_propria = historico_equipamento[equipamento_id]
         base_tipo = historico_tipo[chave_tipo]
-        media_estatistica, desvio_padrao, limite_inferior, limite_superior = _limites_estatisticos(base_propria)
         referencia = None
         origem_referencia = None
         if len(base_propria) >= 2:
@@ -82,15 +69,6 @@ def _calcular_consumos(registros):
             origem_referencia=origem_referencia,
             desvio_percentual=desvio,
             classificacao=classificacao,
-            media_estatistica_lh=media_estatistica,
-            desvio_padrao_lh=desvio_padrao,
-            limite_inferior_lh=limite_inferior,
-            limite_superior_lh=limite_superior,
-            fora_limites=(
-                consumo is not None
-                and limite_inferior is not None
-                and (consumo < limite_inferior or consumo > limite_superior)
-            ),
         )
         resultado.append(item)
         anteriores[equipamento_id] = horimetro
@@ -214,9 +192,6 @@ def register_pcpm_abastecimentos_routes(blueprint):
         ]
         calculaveis = [item for item in consumos if item["consumo_lh"] is not None]
         media = (sum((item["consumo_lh"] for item in calculaveis), Decimal("0")) / len(calculaveis)) if calculaveis else None
-        media_grafico, _, limite_inferior_grafico, limite_superior_grafico = _limites_estatisticos(
-            [item["consumo_lh"] for item in calculaveis]
-        )
         alertas = [item for item in consumos if item["classificacao"] in {"atencao", "verificar"}]
         verificar = [item for item in consumos if item["classificacao"] == "verificar"]
 
@@ -236,17 +211,6 @@ def register_pcpm_abastecimentos_routes(blueprint):
                 ranking_final.append(grupo)
         ranking_final.sort(key=lambda x: abs(x["desvio_medio"]), reverse=True)
         rotulos_grafico = [item["data_abastecimento"].strftime("%d/%m/%Y") for item in calculaveis]
-        series_grafico = {
-            "consumo": [float(item["consumo_lh"]) for item in calculaveis],
-            "media": [float(media_grafico)] * len(calculaveis) if media_grafico is not None else [None] * len(calculaveis),
-            "limite_superior": [float(limite_superior_grafico)] * len(calculaveis) if limite_superior_grafico is not None else [None] * len(calculaveis),
-            "limite_inferior": [float(limite_inferior_grafico)] * len(calculaveis) if limite_inferior_grafico is not None else [None] * len(calculaveis),
-            "fora_limites": [
-                limite_inferior_grafico is not None
-                and (item["consumo_lh"] < limite_inferior_grafico or item["consumo_lh"] > limite_superior_grafico)
-                for item in calculaveis
-            ],
-        }
 
         colunas_ordenacao = {
             "data": "data_abastecimento", "equipamento": "codigo_frota", "modelo": "modelo",
@@ -291,8 +255,7 @@ def register_pcpm_abastecimentos_routes(blueprint):
             filtros=filtros, equipamentos=equipamentos, modelos=modelos,
             equipamento_selecionado=equipamento_selecionado,
             consumos=consumos_paginados, calculaveis=calculaveis, paginacao=paginacao,
-            rotulos_grafico=rotulos_grafico, series_grafico=series_grafico,
-            ranking=ranking_final[:8], kpis=kpis,
+            rotulos_grafico=rotulos_grafico, ranking=ranking_final[:8], kpis=kpis,
         )
 
     @blueprint.route("/pcpm/abastecimentos", methods=["GET"])
