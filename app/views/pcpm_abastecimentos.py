@@ -78,6 +78,20 @@ def _calcular_consumos(registros):
     return resultado
 
 
+def _consumo_diario(calculaveis):
+    """Consolida litros e horas dos intervalos válidos pela data do abastecimento."""
+    totais = defaultdict(lambda: [Decimal("0"), Decimal("0")])
+    for item in calculaveis:
+        dia = totais[item["data_abastecimento"]]
+        dia[0] += Decimal(str(item["litros"]))
+        dia[1] += item["horas_trabalhadas"]
+    datas = sorted(totais)
+    return (
+        [dia.strftime("%d/%m/%Y") for dia in datas],
+        [float(totais[dia][0] / totais[dia][1]) for dia in datas],
+    )
+
+
 def _limites_horimetro(registros, data_mapa, mapa_id=None):
     """Retorna os horímetros vizinhos do mapa na sequência cronológica."""
     alvo_id = mapa_id if mapa_id is not None else 10**18
@@ -225,7 +239,7 @@ def register_pcpm_abastecimentos_routes(blueprint):
                 grupo["desvio_medio"] = sum(grupo["desvios"], Decimal("0")) / len(grupo["desvios"])
                 ranking_final.append(grupo)
         ranking_final.sort(key=lambda x: abs(x["desvio_medio"]), reverse=True)
-        rotulos_grafico = [item["data_abastecimento"].strftime("%d/%m/%Y") for item in calculaveis]
+        rotulos_grafico, consumo_diario = _consumo_diario(calculaveis)
 
         colunas_ordenacao = {
             "data": "data_abastecimento", "equipamento": "codigo_frota", "modelo": "modelo",
@@ -270,7 +284,7 @@ def register_pcpm_abastecimentos_routes(blueprint):
             "pcpm_abastecimento_monitoramento.html",
             filtros=filtros, equipamentos=equipamentos, modelos=modelos,
             equipamento_selecionado=equipamento_selecionado,
-            consumos=consumos_paginados, calculaveis=calculaveis, paginacao=paginacao,
+            consumos=consumos_paginados, consumo_diario=consumo_diario, paginacao=paginacao,
             rotulos_grafico=rotulos_grafico, ranking=ranking_final[:8], kpis=kpis,
         )
 

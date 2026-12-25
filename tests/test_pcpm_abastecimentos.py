@@ -41,7 +41,7 @@ class ControleDieselTest(unittest.TestCase):
         view = (ROOT / "app/views/pcpm_abastecimentos.py").read_text(encoding="utf-8")
         template = (ROOT / "app/templates/pcpm_abastecimento_monitoramento.html").read_text(encoding="utf-8")
         self.assertIn('/pcpm/abastecimentos/monitoramento', view)
-        self.assertIn('Consumo por abastecimento', template)
+        self.assertIn('Consumo médio por dia', template)
         self.assertIn('Verificações recomendadas', template)
         self.assertIn('Modelo do equipamento', template)
         self.assertIn('{% macro ordem(campo) %}', template)
